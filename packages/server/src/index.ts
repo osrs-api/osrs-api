@@ -8,15 +8,31 @@ import { startUpdateLoop } from "./updater.js";
 const port = Number(process.env.PORT ?? 3000);
 const dataDir = process.env.DATA_DIR ?? "data";
 const databasePath = process.env.DB_PATH ?? join(dataDir, "osrs.db");
-const updateIntervalHours = Number(process.env.UPDATE_INTERVAL_HOURS ?? 6);
-if (!(updateIntervalHours >= 0)) {
-  console.error("UPDATE_INTERVAL_HOURS must be a number of hours, or 0 to turn automatic updates off");
-  process.exit(2);
+
+function numberFromEnv(name: string, fallback: number): number {
+  const value = Number(process.env[name] ?? fallback);
+  if (!(value >= 0)) {
+    console.error(`${name} must be a number of 0 or more`);
+    process.exit(2);
+  }
+  return value;
 }
+
+const list = (value: string | undefined) => (value ?? "").split(",").map((part) => part.trim()).filter(Boolean);
+
+const updateIntervalHours = numberFromEnv("UPDATE_INTERVAL_HOURS", 6);
+const apiKeys = list(process.env.API_KEY);
+const corsOrigins = list(process.env.CORS_ORIGIN);
+const appOptions = {
+  apiKeys,
+  rateLimitPerMinute: numberFromEnv("RATE_LIMIT_PER_MINUTE", 0),
+  trustProxyHops: numberFromEnv("TRUST_PROXY_HOPS", 0),
+  ...(corsOrigins.length > 0 ? { corsOrigin: corsOrigins } : {}),
+};
 
 let database = existsSync(databasePath) ? openReadOnly(databasePath) : undefined;
 
-serve({ fetch: createApp(() => database).fetch, port }, () => {
+serve({ fetch: createApp(() => database, appOptions).fetch, port }, () => {
   console.log(`osrs-api listening on :${port}`);
 });
 

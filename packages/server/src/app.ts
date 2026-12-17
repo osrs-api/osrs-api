@@ -1,11 +1,11 @@
 import { Hono } from "hono";
+import { bearerAuth } from "hono/bearer-auth";
+import { cors } from "hono/cors";
 import type { DatabaseSync } from "node:sqlite";
 import { getEntity, getMeta, getRelations, listEntities, type ListOptions } from "./db.js";
-import { BASE_KIND, KINDS, type EntityKind, type EntityType } from "./model.js";
-
-const COLLECTIONS: Record<string, EntityType> = { items: "item", npcs: "npc", objects: "object" };
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 500;
+import { buildOpenApi, DOCS_HTML } from "./openapi.js";
+import { rateLimit } from "./security.js";
+import { BASE_KIND, COLLECTIONS, DEFAULT_LIMIT, KINDS, MAX_LIMIT, type EntityKind, type EntityType } from "./model.js";
 
 type Query = Record<string, string | undefined>;
 
@@ -32,11 +32,38 @@ function parseListOptions(type: EntityType, query: Query): ListOptions | string 
   return { name: query.name, contains: query.q, kinds, limit, offset };
 }
 
+export interface AppOptions {
+  /** Requests to data routes must send one of these as a bearer token. */
+  apiKeys?: string[];
+  /** Per client address; 0 turns the limit off. */
+  rateLimitPerMinute?: number;
+  /** How many reverse proxies sit in front, so X-Forwarded-For can be trusted; 0 uses the socket address. */
+  trustProxyHops?: number;
+  corsOrigin?: string | string[];
+}
+
+const RATE_LIMIT_HEADERS = ["RateLimit-Limit", "RateLimit-Remaining", "RateLimit-Reset", "Retry-After"];
+
 /** `getDb` is called per request so a freshly loaded database can replace the old one without a restart. */
-export function createApp(getDb: () => DatabaseSync | undefined = () => undefined): Hono {
+export function createApp(getDb: () => DatabaseSync | undefined = () => undefined, options: AppOptions = {}): Hono {
+  const { apiKeys = [], rateLimitPerMinute = 0, trustProxyHops = 0, corsOrigin = "*" } = options;
   const app = new Hono();
 
+  app.use("*", cors({ origin: corsOrigin, allowMethods: ["GET", "HEAD", "OPTIONS"], allowHeaders: ["Authorization"], exposeHeaders: RATE_LIMIT_HEADERS, maxAge: 86400 }));
+
+  // Registered before the limiter and the key check so container health probes never need either.
   app.get("/health", (c) => c.json({ status: "ok" }));
+
+  if (rateLimitPerMinute > 0) app.use("*", rateLimit({ limitPerMinute: rateLimitPerMinute, trustProxyHops }));
+
+  const openApi = buildOpenApi({ apiKeyRequired: apiKeys.length > 0, rateLimited: rateLimitPerMinute > 0 });
+  app.get("/openapi.json", (c) => c.json(openApi));
+  app.get("/docs", (c) => c.html(DOCS_HTML));
+
+  if (apiKeys.length > 0) {
+    const invalid = { message: { error: "Missing or invalid API key; send Authorization: Bearer <key>" } };
+    app.use("*", bearerAuth({ token: apiKeys, noAuthenticationHeader: invalid, invalidAuthenticationHeader: invalid, invalidToken: invalid }));
+  }
 
   app.use("*", async (c, next) => {
     if (!getDb()) return c.json({ error: "Game data has not been loaded yet" }, 503);

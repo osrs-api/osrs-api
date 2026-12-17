@@ -22,8 +22,16 @@ On first start the server downloads the latest complete cache (about 215 MB) and
 | `DATA_DIR` | `data` (`/data` in the image) | Database and cache live here |
 | `DB_PATH` | `$DATA_DIR/osrs.db` | |
 | `UPDATE_INTERVAL_HOURS` | `6` | `0` turns updates off; build the database yourself with `load` |
+| `API_KEY` | none | Require `Authorization: Bearer <key>` on data routes. Comma-separate several keys to rotate them |
+| `RATE_LIMIT_PER_MINUTE` | `0` (off) | Requests per client address per minute, answered with `429` and `Retry-After` |
+| `TRUST_PROXY_HOPS` | `0` | Reverse proxies in front of the server. Set it (usually `1`) or every client shares the proxy's address |
+| `CORS_ORIGIN` | `*` | Comma-separated allowed origins |
 
-Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /revision`, `GET /health`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md).
+`/health`, `/docs` and `/openapi.json` never need a key; `/health` is never rate limited. The limiter keeps its counts in memory, so with several replicas each enforces the limit separately.
+
+Interactive docs are at `/docs` and the OpenAPI 3.1 spec at `/openapi.json`. The docs page loads its UI script from jsDelivr (version-pinned and integrity-checked), so it needs internet access in the browser; the spec does not.
+
+Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /revision`, `GET /health`, `GET /docs`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md).
 
 ## How it works
 

@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+### Added
+- Interactive API docs at `/docs` and an OpenAPI 3.1 spec at `/openapi.json`.
+- Optional API key (`API_KEY`, bearer token, several keys allowed) and per-client rate limit (`RATE_LIMIT_PER_MINUTE`, `TRUST_PROXY_HOPS`) for public deployments.
+- CORS is open to all origins by default and can be limited with `CORS_ORIGIN`.
+
 ## [0.2.0] - 2026-12-17
 ### Added
 - The server downloads the newest complete revision from OpenRS2 on first start, then checks every 6 hours (`UPDATE_INTERVAL_HOURS`, `0` to turn off) and swaps in new revisions without a restart. A failed update keeps the previous data serving.

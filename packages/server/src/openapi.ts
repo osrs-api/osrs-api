@@ -1,0 +1,227 @@
+import { COLLECTIONS, DEFAULT_LIMIT, KINDS, MAX_LIMIT, RELATION_TYPES, type EntityType } from "./model.js";
+
+export interface OpenApiOptions {
+  apiKeyRequired: boolean;
+  rateLimited: boolean;
+}
+
+type Schema = Record<string, unknown>;
+
+const integer: Schema = { type: "integer" };
+const nullableString: Schema = { type: ["string", "null"] };
+const optionList: Schema = { type: "array", items: nullableString, description: "Five option slots; null where unused." };
+const params: Schema = {
+  type: "object",
+  additionalProperties: { type: ["string", "number"] },
+  description: "Raw cache params keyed by param id. 64-bit values are strings.",
+};
+
+const FIELDS: Record<EntityType, Record<string, Schema>> = {
+  item: {
+    examine: nullableString,
+    members: { type: "boolean" },
+    tradeable: { type: "boolean" },
+    grandExchangeable: { type: "boolean" },
+    stackable: { type: "boolean" },
+    cost: integer,
+    weight: { ...integer, description: "Grams." },
+    inventoryOptions: optionList,
+    category: integer,
+    params,
+  },
+  npc: {
+    size: integer,
+    combatLevel: integer,
+    hitpoints: integer,
+    attack: integer,
+    strength: integer,
+    defence: integer,
+    ranged: integer,
+    magic: integer,
+    options: optionList,
+    category: integer,
+    minimapVisible: { type: "boolean" },
+    params,
+  },
+  object: {
+    width: integer,
+    length: integer,
+    options: optionList,
+    blocksProjectile: { type: "boolean" },
+    category: integer,
+    params,
+  },
+};
+
+const SCHEMA_NAME: Record<EntityType, string> = { item: "Item", npc: "Npc", object: "Object" };
+const TAG: Record<EntityType, string> = { item: "Items", npc: "NPCs", object: "Objects" };
+
+const ref = (name: string): Schema => ({ $ref: `#/components/schemas/${name}` });
+const jsonResponse = (description: string, schema: Schema): Schema => ({
+  description,
+  content: { "application/json": { schema } },
+});
+const errorResponse = (description: string): Schema => jsonResponse(description, ref("Error"));
+
+function entitySchema(type: EntityType): Schema {
+  const properties = {
+    id: integer,
+    name: { ...nullableString, description: "Null when the cache gives the entity no name." },
+    kind: { type: "string", enum: KINDS[type] },
+    ...FIELDS[type],
+  };
+  return { type: "object", required: Object.keys(properties), properties };
+}
+
+function detailSchema(type: EntityType): Schema {
+  return {
+    allOf: [ref(SCHEMA_NAME[type])],
+    type: "object",
+    required: ["relations"],
+    properties: { relations: { type: "array", items: ref("Relation") } },
+  };
+}
+
+function listSchema(type: EntityType): Schema {
+  return {
+    type: "object",
+    required: ["data", "total", "limit", "offset"],
+    properties: {
+      data: { type: "array", items: ref(SCHEMA_NAME[type]) },
+      total: { ...integer, description: "Matches across all pages." },
+      limit: integer,
+      offset: integer,
+    },
+  };
+}
+
+function listParameters(type: EntityType): Schema[] {
+  return [
+    { name: "name", in: "query", description: "Exact name, case-insensitive.", schema: { type: "string" } },
+    { name: "q", in: "query", description: "Substring of the name, case-insensitive.", schema: { type: "string" } },
+    {
+      name: "kind",
+      in: "query",
+      description: `Kinds to include: \`all\` or a comma-separated list of ${KINDS[type].join(", ")}. Defaults to the base kind only; see docs/variants.md.`,
+      schema: { type: "string" },
+    },
+    { name: "limit", in: "query", schema: { ...integer, minimum: 1, maximum: MAX_LIMIT, default: DEFAULT_LIMIT } },
+    { name: "offset", in: "query", schema: { ...integer, minimum: 0, default: 0 } },
+  ];
+}
+
+export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): Schema {
+  const extraErrors: Record<string, Schema> = {
+    ...(apiKeyRequired ? { "401": errorResponse("Missing or invalid API key") } : {}),
+    ...(rateLimited ? { "429": errorResponse("Rate limit exceeded; see the Retry-After header") } : {}),
+  };
+  const unavailable = errorResponse("Game data has not finished loading yet");
+
+  const paths: Record<string, Schema> = {
+    "/health": {
+      get: {
+        tags: ["Meta"],
+        summary: "Liveness check",
+        security: [],
+        responses: { "200": jsonResponse("Server is up", { type: "object", properties: { status: { const: "ok" } } }) },
+      },
+    },
+    "/revision": {
+      get: {
+        tags: ["Meta"],
+        summary: "Which game cache the data was built from",
+        responses: {
+          "200": jsonResponse("Build metadata", { type: "object", additionalProperties: { type: "string" } }),
+          "503": unavailable,
+          ...extraErrors,
+        },
+      },
+    },
+  };
+
+  for (const [collection, type] of Object.entries(COLLECTIONS)) {
+    const name = SCHEMA_NAME[type];
+    paths[`/${collection}`] = {
+      get: {
+        tags: [TAG[type]],
+        summary: `List or search ${collection}`,
+        parameters: listParameters(type),
+        responses: {
+          "200": jsonResponse("A page of results, ordered by id", listSchema(type)),
+          "400": errorResponse("Invalid query parameter"),
+          "503": unavailable,
+          ...extraErrors,
+        },
+      },
+    };
+    paths[`/${collection}/{id}`] = {
+      get: {
+        tags: [TAG[type]],
+        summary: `Get one ${name.toLowerCase()} by id, with its related variants`,
+        parameters: [{ name: "id", in: "path", required: true, schema: { ...integer, minimum: 0 } }],
+        responses: {
+          "200": jsonResponse(`The ${name.toLowerCase()} and its relations`, detailSchema(type)),
+          "400": errorResponse("Invalid id"),
+          "404": errorResponse("No such id"),
+          "503": unavailable,
+          ...extraErrors,
+        },
+      },
+    };
+  }
+
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: "osrs-api",
+      version: "0.1.0",
+      description:
+        "Old School RuneScape static data decoded from the game cache. Noted items, placeholders and transforming NPCs/objects are separate entities linked by `relations`; see docs/variants.md in the repository.",
+      license: { name: "MIT", identifier: "MIT" },
+    },
+    tags: [{ name: "Items" }, { name: "NPCs" }, { name: "Objects" }, { name: "Meta" }],
+    ...(apiKeyRequired ? { security: [{ apiKey: [] }] } : {}),
+    paths,
+    components: {
+      ...(apiKeyRequired ? { securitySchemes: { apiKey: { type: "http", scheme: "bearer", description: "Send the key as `Authorization: Bearer <key>`." } } } : {}),
+      schemas: {
+        Error: { type: "object", required: ["error"], properties: { error: { type: "string" } } },
+        Condition: {
+          type: "object",
+          description: "When a relation applies: a stack size, or the value of the varbit/varp that selects the child.",
+          properties: { minQuantity: integer, varbit: integer, varp: integer, value: integer, otherwise: { const: true } },
+        },
+        Relation: {
+          type: "object",
+          required: ["relation", "id", "name", "kind"],
+          properties: {
+            relation: { type: "string", enum: RELATION_TYPES },
+            id: integer,
+            name: nullableString,
+            kind: { type: "string" },
+            condition: ref("Condition"),
+          },
+        },
+        ...Object.fromEntries((Object.keys(FIELDS) as EntityType[]).map((type) => [SCHEMA_NAME[type], entitySchema(type)])),
+      },
+    },
+  };
+}
+
+const SCALAR_VERSION = "1.88.2";
+const SCALAR_INTEGRITY = "sha384-vKVX4PnhFVREy/cOisjGw8WYNsEQEIeg9rgRioa/oWYHDcL2dwfuvOcr5KPzWbnN";
+
+/** The UI script comes from a CDN, pinned and integrity-checked; the spec itself is always served locally at /openapi.json. */
+export const DOCS_HTML = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>osrs-api</title>
+</head>
+<body>
+  <script id="api-reference" data-url="openapi.json"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@${SCALAR_VERSION}/dist/browser/standalone.js" integrity="${SCALAR_INTEGRITY}" crossorigin="anonymous"></script>
+</body>
+</html>
+`;
