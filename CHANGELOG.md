@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-18
+### Changed
+- Removed the throwaway analysis scripts in `spike/`. `SPIKE.md` keeps the findings, and the scripts remain in git history.
+
 ## [0.4.1] - 2026-12-18
 ### Fixed
 - A decoding run killed for lack of memory now reports "killed by SIGKILL, usually out of memory" instead of an unrelated SQLite warning, and the loader no longer prints that warning.

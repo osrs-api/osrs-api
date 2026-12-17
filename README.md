@@ -75,8 +75,7 @@ Layout:
 |---|---|
 | `packages/server` | The API (Hono, TypeScript) |
 | `services/icon-renderer` | Optional Java icon renderer built on RuneLite's `net.runelite:cache` |
-| `SPIKE.md` | Findings from decoding a real cache: what is in it, what is not, and how it was verified |
-| `spike/` | Throwaway scripts behind those findings |
+| `SPIKE.md` | Findings from decoding a real cache: what is in it, what is not, and how it was verified. The scripts behind it were removed; they are in git history before 0.4.2 |
 
 ## Roadmap
 
