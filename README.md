@@ -16,6 +16,8 @@ curl "localhost:3000/items?name=Abyssal%20whip&kind=all"
 
 On first start the server downloads the latest complete cache (about 215 MB) and decodes it, which takes a minute or two. Until then data routes answer 503 and `/health` works. After that it checks every 6 hours and swaps in new revisions without a restart.
 
+**Resources:** give the container at least 1 GB of memory and about 1 GB of free disk. Decoding peaks at roughly 800 MB in a separate process that exits afterwards (a 768 MB limit worked in my test and 512 MB did not). Disk use is about 300 MB once loaded and rises during an update, while the old and new revisions and the download coexist. If the container is too small, `/revision` shows `lastCheckResult: failed` with `killed by SIGKILL, usually out of memory`.
+
 | Variable | Default | |
 |---|---|---|
 | `PORT` | `3000` | |
@@ -24,10 +26,12 @@ On first start the server downloads the latest complete cache (about 215 MB) and
 | `UPDATE_INTERVAL_HOURS` | `6` | `0` turns updates off; build the database yourself with `load` |
 | `API_KEY` | none | Require `Authorization: Bearer <key>` on data routes. Comma-separate several keys to rotate them |
 | `RATE_LIMIT_PER_MINUTE` | `0` (off) | Requests per client address per minute, answered with `429` and `Retry-After` |
-| `TRUST_PROXY_HOPS` | `0` | Reverse proxies in front of the server. Set it (usually `1`) or every client shares the proxy's address |
+| `TRUST_PROXY_HOPS` | `0` | Reverse proxies in front of the server. Set it (usually `1`) or every client shares the proxy's address. Only set it when the proxy is the only way in, see below |
 | `CORS_ORIGIN` | `*` | Comma-separated allowed origins |
 
 `/health`, `/docs` and `/openapi.json` never need a key; `/health` is never rate limited. The limiter keeps its counts in memory, so with several replicas each enforces the limit separately.
+
+**Behind a proxy:** with `TRUST_PROXY_HOPS` set, the limiter trusts the last `X-Forwarded-For` entry. If clients can also reach the server directly, they can send any value there and are never limited. The sample `docker-compose.yml` publishes port 3000 on every interface, so when you put a proxy in front, publish it on loopback only (`"127.0.0.1:3000:3000"`) or keep it on a private network.
 
 `GET /revision` also shows how the last update check went: `lastCheckedAt`, `lastCheckResult` (`updated`, `up-to-date`, `no-complete-cache` or `failed`) and `lastError` after a failure. It works before the first load too. If you run this for others, alert on `failed` or on an old `lastCheckedAt`. A weekly GitHub workflow (`smoke.yml`) starts the image against the real archive for the same reason.
 

@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-18
+### Fixed
+- A decoding run killed for lack of memory now reports "killed by SIGKILL, usually out of memory" instead of an unrelated SQLite warning, and the loader no longer prints that warning.
+
+### Changed
+- The README states the memory and disk the server needs, and warns that `TRUST_PROXY_HOPS` is only safe when the proxy is the only way in.
+
 ## [0.4.0] - 2026-12-18
 ### Added
 - `/revision` reports when the last update check ran and whether it failed (`lastCheckedAt`, `lastCheckResult`, `lastError`), and it now answers before the first data load so a failed first download is visible.

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenRs2Cache } from "./openrs2.js";
-import { startUpdateLoop, updateOnce, type UpdateDeps, type UpdateOptions, type UpdateStatus } from "./updater.js";
+import { describeLoaderFailure, startUpdateLoop, updateOnce, type UpdateDeps, type UpdateOptions, type UpdateStatus } from "./updater.js";
 
 const cache = (id: number, overrides: Partial<OpenRs2Cache> = {}): OpenRs2Cache => ({
   id,
@@ -126,6 +126,19 @@ describe("updateOnce", () => {
     const failing = deps({ download: async () => { throw new Error("offline"); } });
     await expect(updateOnce(options(), failing)).rejects.toThrow("offline");
     expect(await readdir(join(dir, "cache"))).toEqual([]);
+  });
+});
+
+describe("describeLoaderFailure", () => {
+  it("says a SIGKILL probably means the memory limit, since the process leaves no output", () => {
+    expect(describeLoaderFailure({ message: "Command failed: node load.js", signal: "SIGKILL" }, "")).toBe(
+      "Loader failed (killed by SIGKILL, usually out of memory): Command failed: node load.js",
+    );
+  });
+
+  it("shows the last lines of the loader's own error output when there is any", () => {
+    const stderr = ["a", "b", "c", "d", "e", "f", "TypeError: boom"].join("\n") + "\n";
+    expect(describeLoaderFailure({ message: "Command failed", signal: null }, stderr)).toBe("Loader failed: c\nd\ne\nf\nTypeError: boom");
   });
 });
 
