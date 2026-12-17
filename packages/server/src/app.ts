@@ -1,6 +1,7 @@
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
 import { cors } from "hono/cors";
+import { etag, RETAINED_304_HEADERS } from "hono/etag";
 import type { DatabaseSync } from "node:sqlite";
 import { getEntity, getMeta, getRelations, listEntities, type ListOptions } from "./db.js";
 import { buildOpenApi, DOCS_HTML } from "./openapi.js";
@@ -44,6 +45,12 @@ export interface AppOptions {
   getUpdateStatus?: () => Record<string, string>;
 }
 
+/** The data only changes when a new revision loads, so a few minutes of staleness is harmless and saves repeat requests. */
+const CACHE_SECONDS = 300;
+
+/** Hono drops every other header from a 304, but a script reading one needs the CORS and rate limit headers on it too. */
+const KEPT_ON_304 = [...RETAINED_304_HEADERS, "Access-Control-Allow-Origin", "Access-Control-Expose-Headers", "RateLimit-Limit", "RateLimit-Remaining", "RateLimit-Reset"];
+
 const RATE_LIMIT_HEADERS = ["RateLimit-Limit", "RateLimit-Remaining", "RateLimit-Reset", "Retry-After"];
 
 /** `getDb` is called per request so a freshly loaded database can replace the old one without a restart. */
@@ -78,15 +85,22 @@ export function createApp(getDb: () => DatabaseSync | undefined = () => undefine
     await next();
   });
 
-    for (const [collection, type] of Object.entries(COLLECTIONS)) {
-    app.get(`/${collection}`, (c) => {
+    // `private` when keyed, so a shared cache cannot hand one key holder's response to someone without a key.
+  const cacheControl = `${apiKeys.length > 0 ? "private" : "public"}, max-age=${CACHE_SECONDS}`;
+  const cacheable: MiddlewareHandler = async (c, next) => {
+    await next();
+    if (c.res.status === 200) c.header("Cache-Control", cacheControl);
+  };
+
+  for (const [collection, type] of Object.entries(COLLECTIONS)) {
+    app.get(`/${collection}`, etag({ retainedHeaders: KEPT_ON_304 }), cacheable, (c) => {
       const options = parseListOptions(type, c.req.query());
       if (typeof options === "string") return c.json({ error: options }, 400);
       const { rows, total } = listEntities(getDb()!, type, options);
       return c.json({ data: rows, total, limit: options.limit, offset: options.offset });
     });
 
-    app.get(`/${collection}/:id`, (c) => {
+    app.get(`/${collection}/:id`, etag({ retainedHeaders: KEPT_ON_304 }), cacheable, (c) => {
       const id = Number(c.req.param("id"));
       if (!Number.isInteger(id) || id < 0) return c.json({ error: "id must be a non-negative integer" }, 400);
       const entity = getEntity(getDb()!, type, id);

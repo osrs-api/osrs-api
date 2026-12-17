@@ -148,6 +148,7 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
         parameters: listParameters(type),
         responses: {
           "200": jsonResponse("A page of results, ordered by id", listSchema(type)),
+          "304": { description: "Unchanged since the request's `If-None-Match` ETag; no body" },
           "400": errorResponse("Invalid query parameter"),
           "503": unavailable,
           ...extraErrors,
@@ -161,6 +162,7 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
         parameters: [{ name: "id", in: "path", required: true, schema: { ...integer, minimum: 0 } }],
         responses: {
           "200": jsonResponse(`The ${name.toLowerCase()} and its relations`, detailSchema(type)),
+          "304": { description: "Unchanged since the request's `If-None-Match` ETag; no body" },
           "400": errorResponse("Invalid id"),
           "404": errorResponse("No such id"),
           "503": unavailable,
@@ -176,7 +178,7 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
       title: "osrs-api",
       version: "0.1.0",
       description:
-        "Old School RuneScape static data decoded from the game cache. Noted items, placeholders and transforming NPCs/objects are separate entities linked by `relations`; see docs/variants.md in the repository.",
+        "Old School RuneScape static data decoded from the game cache. Noted items, placeholders and transforming NPCs/objects are separate entities linked by `relations`; see docs/variants.md in the repository. Data responses carry an `ETag` and may be cached for 5 minutes.",
       license: { name: "MIT", identifier: "MIT" },
     },
     tags: [{ name: "Items" }, { name: "NPCs" }, { name: "Objects" }, { name: "Meta" }],
