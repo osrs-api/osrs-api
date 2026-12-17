@@ -27,13 +27,19 @@ export type UpdateStatus = Record<string, string>;
 
 const loaderScript = fileURLToPath(new URL(`./load${extname(fileURLToPath(import.meta.url))}`, import.meta.url));
 
+/** A process killed by SIGKILL leaves no error output, and in a container that almost always means the memory limit. */
+export function describeLoaderFailure(error: { message: string; signal?: string | null }, stderr: string): string {
+  const killed = error.signal ? ` (killed by ${error.signal}${error.signal === "SIGKILL" ? ", usually out of memory" : ""})` : "";
+  return `Loader failed${killed}: ${stderr.trim().split("\n").slice(-5).join("\n") || error.message}`;
+}
+
 /** Decoding runs in a child process so its ~800 MB working set is returned to the OS and the server never stalls. */
 function runLoader(cacheDir: string, databasePath: string, cacheId: string, build: string): Promise<void> {
-  const args = [...process.execArgv, loaderScript, cacheDir, databasePath, cacheId, build];
+  const args = ["--no-warnings", ...process.execArgv, loaderScript, cacheDir, databasePath, cacheId, build];
   return new Promise((resolve, reject) => {
     execFile(process.execPath, args, { maxBuffer: 10 * 1024 * 1024 }, (error, _stdout, stderr) => {
       if (!error) return resolve();
-      reject(new Error(`Loader failed: ${stderr.trim().split("\n").slice(-5).join("\n") || error.message}`));
+      reject(new Error(describeLoaderFailure(error, stderr)));
     });
   });
 }
