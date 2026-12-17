@@ -1,0 +1,12 @@
+import { loadCache, Item } from "@abextm/cache2/node";
+const cache = await loadCache("data/cache/cache");
+const items = await Item.all(cache); const by = new Map(items.map((i) => [i.id, i]));
+const pick = (i) => ({ id: i.id, name: i.name, examine: i.examine, price: i.price, members: i.isMembers, tradeable: i.isTradeable, ge: i.isGrandExchangable, stackable: i.isStackable, weight: i.weight, ops: JSON.stringify(i.inventoryOps), cat: i.category });
+for (const id of [4151, 4152, 14032, 4178, 20405]) console.log(JSON.stringify(pick(by.get(id))));
+const noted = items.filter((i) => i.noteTemplate > 0), ph = items.filter((i) => i.placeholderTemplate > 0);
+const frac = (list, f) => (100 * list.filter(f).length / list.length).toFixed(0) + "%";
+console.log("noted: name null", frac(noted, (i) => !i.name || i.name === "null"), "| examine null", frac(noted, (i) => !i.examine), "| price 0/-1", frac(noted, (i) => i.price <= 0), "| tradeable true", frac(noted, (i) => i.isTradeable), "| members false", frac(noted, (i) => !i.isMembers), "| stackable", frac(noted, (i) => i.isStackable));
+console.log("placeholder: name null", frac(ph, (i) => !i.name || i.name === "null"), "| examine", JSON.stringify([...new Set(ph.map((i) => i.examine))].slice(0, 3)), "| price<=0", frac(ph, (i) => i.price <= 0), "| tradeable", frac(ph, (i) => i.isTradeable), "| members", frac(ph, (i) => i.isMembers));
+console.log("note template 799:", JSON.stringify(pick(by.get(799))), "| placeholder template 14401:", JSON.stringify(pick(by.get(14401))));
+const unnamedNoLink = items.filter((i) => (!i.name || i.name === "null") && i.noteTemplate < 0 && i.placeholderTemplate < 0);
+console.log("remaining unnamed (not noted/placeholder):", unnamedNoLink.length, "of which have prayer param 1752:", unnamedNoLink.filter((i) => i.params.has(1752)).length, "spell param 601:", unnamedNoLink.filter((i) => i.params.has(601)).length, "any params:", unnamedNoLink.filter((i) => i.params.size).length);

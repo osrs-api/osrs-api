@@ -2,16 +2,21 @@
 
 An open source, self-hostable REST API for Old School RuneScape static game data: items, NPCs, objects and more, decoded straight from the game cache.
 
-> **Status: early scaffold.** The server currently exposes only `GET /health`. See the [roadmap](#roadmap).
+> **Status: early.** Items, NPCs and objects are served from a local database you build from a cache you supply; the automatic OpenRS2 download and update loop are not written yet. See the [roadmap](#roadmap).
 
 This project is not affiliated with or endorsed by Jagex Ltd. Old School RuneScape is a trademark of Jagex Ltd.
 
 ## Run it
 
+Until the automatic download lands, decode a cache directory you already have (for example an OpenRS2 `disk.zip`, unpacked) into the data volume, then start the server:
+
 ```bash
+docker compose run --rm -v /path/to/cache:/cache:ro --entrypoint node server --no-warnings dist/load.js /cache /data/osrs.db
 docker compose up -d server
-curl localhost:3000/health
+curl "localhost:3000/items?name=Abyssal%20whip&kind=all"
 ```
+
+Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /revision`, `GET /health`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md).
 
 ## How it works
 
@@ -31,13 +36,16 @@ It reads the cache from the shared `/data` volume and writes 36x32 PNGs to `/dat
 
 ## Development
 
-Requires Node 22+ and [pnpm](https://pnpm.io). The icon renderer additionally needs a JDK 17+.
+Requires Node 22.13+ (for the built-in `node:sqlite`) and [pnpm](https://pnpm.io). The icon renderer additionally needs a JDK 17+.
 
 ```bash
 pnpm install
 pnpm typecheck && pnpm test && pnpm build
+pnpm --filter @osrs-api/server load <cacheDir> data/osrs.db
 pnpm --filter @osrs-api/server dev
 ```
+
+Tests that read a real cache are skipped unless `OSRS_CACHE_DIR` points at one.
 
 Layout:
 

@@ -1,0 +1,22 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { decodeCache } from "./decode.js";
+import { writeDatabase } from "./db.js";
+
+const [cacheDir, databasePath, cacheId] = process.argv.slice(2);
+if (!cacheDir || !databasePath) {
+  console.error("Usage: load <cacheDir> <databasePath> [openRs2CacheId]");
+  process.exit(2);
+}
+
+const { entities, relations } = await decodeCache(cacheDir);
+mkdirSync(dirname(databasePath), { recursive: true });
+writeDatabase(databasePath, entities, relations, {
+  ...(cacheId ? { cacheId } : {}),
+  loadedAt: new Date().toISOString(),
+});
+
+const counts = new Map<string, number>();
+for (const { type, kind } of entities) counts.set(`${type}/${kind}`, (counts.get(`${type}/${kind}`) ?? 0) + 1);
+console.log(`Wrote ${databasePath}: ${entities.length} entities, ${relations.length} relations`);
+for (const [key, count] of [...counts].sort()) console.log(`  ${key.padEnd(22)} ${count}`);

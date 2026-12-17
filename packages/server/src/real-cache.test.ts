@@ -1,0 +1,66 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { decodeCache, type DecodedCache } from "./decode.js";
+import type { RelationType } from "./model.js";
+
+const cacheDir = process.env.OSRS_CACHE_DIR;
+
+const REVERSE: Record<RelationType, RelationType> = {
+  noted_form: "unnoted_form",
+  unnoted_form: "noted_form",
+  placeholder: "placeholder_of",
+  placeholder_of: "placeholder",
+  stack_variant: "stack_variant_of",
+  stack_variant_of: "stack_variant",
+  transforms_to: "transforms_from",
+  transforms_from: "transforms_to",
+};
+
+describe.skipIf(!cacheDir)("a real game cache (set OSRS_CACHE_DIR to run)", () => {
+  let decoded: DecodedCache;
+  const entity = (type: string, id: number) => decoded.entities.find((e) => e.type === type && e.id === id);
+
+  beforeAll(async () => {
+    decoded = await decodeCache(cacheDir!);
+  }, 120_000);
+
+  it("only links entities that exist", () => {
+    const ids = new Set(decoded.entities.map((e) => `${e.type}:${e.id}`));
+    const dangling = decoded.relations.filter((r) => !ids.has(`${r.type}:${r.from}`) || !ids.has(`${r.type}:${r.to}`));
+    expect(dangling).toEqual([]);
+  });
+
+  it("gives every relation a reverse", () => {
+    const keys = new Set(decoded.relations.map((r) => `${r.type}|${r.relation}|${r.from}|${r.to}`));
+    const unpaired = decoded.relations.filter((r) => !keys.has(`${r.type}|${REVERSE[r.relation]}|${r.to}|${r.from}`));
+    expect(unpaired).toEqual([]);
+  });
+
+  it("names every noted and placeholder copy after its base item", () => {
+    const unnamed = decoded.entities.filter(
+      (e) => e.type === "item" && (e.kind === "noted" || e.kind === "placeholder") && e.name === null,
+    );
+    const baseIsUnnamed = (id: number) => decoded.relations.some(
+      (r) => r.type === "item" && r.from === id && (r.relation === "unnoted_form" || r.relation === "placeholder_of")
+        && entity("item", r.to)?.name === null,
+    );
+    expect(unnamed.filter((e) => !baseIsUnnamed(e.id))).toEqual([]);
+  });
+
+  it("gives every transform shell at least one child", () => {
+    const parents = new Set(decoded.relations.filter((r) => r.relation === "transforms_to").map((r) => `${r.type}:${r.from}`));
+    const childless = decoded.entities.filter((e) => e.kind === "shell" && !parents.has(`${e.type}:${e.id}`));
+    expect(childless.map((e) => `${e.type}:${e.id}`)).toEqual([]);
+  });
+
+  it("treats the abyssal whip and its copies as one item with two copies", () => {
+    expect(entity("item", 4151)).toMatchObject({ name: "Abyssal whip", kind: "item" });
+    const copies = decoded.relations.filter((r) => r.type === "item" && r.from === 4151).map((r) => r.relation);
+    expect(copies.sort()).toEqual(["noted_form", "placeholder"]);
+  });
+
+  it("links coins to the stack-size variants that change their icon", () => {
+    const variants = decoded.relations.filter((r) => r.from === 995 && r.relation === "stack_variant");
+    expect(variants.length).toBeGreaterThan(5);
+    expect(entity("item", variants[0]!.to)?.kind).toBe("stack_variant");
+  });
+});

@@ -7,11 +7,13 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx watch src/index.ts",
+    "load": "tsx src/load.ts",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "@abextm/cache2": "^0.1.11",
     "@hono/node-server": "^2.1.13",
     "hono": "^5.0.3"
   },
