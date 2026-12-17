@@ -10,6 +10,12 @@ export interface OpenRs2Cache {
   groups: number;
   valid_groups: number;
   disk_store_valid: boolean;
+  builds: { major: number; minor: number | null }[];
+}
+
+export interface Revision {
+  id: number;
+  build: number;
 }
 
 export const OPENRS2_CACHES_URL = "https://archive.openrs2.org/caches.json";
@@ -27,11 +33,23 @@ export function isCompleteLiveOsrsCache(cache: OpenRs2Cache): boolean {
   );
 }
 
+export function revisionOf(cache: OpenRs2Cache): Revision {
+  return { id: cache.id, build: cache.builds[0]?.major ?? 0 };
+}
+
+/** OpenRS2 ids follow import order, not game time: an old cache added later gets a higher id. The game build comes first. */
+export function isNewer(a: Revision, b: Revision): boolean {
+  return a.build !== b.build ? a.build > b.build : a.id > b.id;
+}
+
 /** OpenRS2 may list a revision before its upload finishes, so incomplete ones are skipped until they are whole. */
 export function pickLatestCache(caches: OpenRs2Cache[]): OpenRs2Cache | undefined {
   return caches
     .filter(isCompleteLiveOsrsCache)
-    .reduce<OpenRs2Cache | undefined>((latest, cache) => (!latest || cache.id > latest.id ? cache : latest), undefined);
+    .reduce<OpenRs2Cache | undefined>(
+      (latest, cache) => (!latest || isNewer(revisionOf(cache), revisionOf(latest)) ? cache : latest),
+      undefined,
+    );
 }
 
 export function diskStoreUrl(cache: Pick<OpenRs2Cache, "scope" | "id">): string {

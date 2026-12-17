@@ -3,9 +3,9 @@ import { dirname } from "node:path";
 import { decodeCache } from "./decode.js";
 import { writeDatabase } from "./db.js";
 
-const [cacheDir, databasePath, cacheId] = process.argv.slice(2);
+const [cacheDir, databasePath, cacheId, build] = process.argv.slice(2);
 if (!cacheDir || !databasePath) {
-  console.error("Usage: load <cacheDir> <databasePath> [openRs2CacheId]");
+  console.error("Usage: load <cacheDir> <databasePath> [openRs2CacheId [gameBuild]]");
   process.exit(2);
 }
 
@@ -13,6 +13,7 @@ const { entities, relations } = await decodeCache(cacheDir);
 mkdirSync(dirname(databasePath), { recursive: true });
 writeDatabase(databasePath, entities, relations, {
   ...(cacheId ? { cacheId } : {}),
+  ...(build ? { build } : {}),
   loadedAt: new Date().toISOString(),
 });
 

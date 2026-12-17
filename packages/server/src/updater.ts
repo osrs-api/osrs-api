@@ -3,19 +3,19 @@ import { mkdir, readdir, rename, rm, symlink } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { downloadFile, extractCache } from "./archive.js";
-import { diskStoreUrl, fetchCaches, pickLatestCache, type OpenRs2Cache } from "./openrs2.js";
+import { diskStoreUrl, fetchCaches, isNewer, pickLatestCache, revisionOf, type OpenRs2Cache, type Revision } from "./openrs2.js";
 
 export interface UpdateDeps {
   fetchCaches: () => Promise<OpenRs2Cache[]>;
   download: (url: string, file: string) => Promise<void>;
   extract: (zipPath: string, destDir: string) => Promise<void>;
-  load: (cacheDir: string, databasePath: string, cacheId: string) => Promise<void>;
+  load: (cacheDir: string, databasePath: string, cacheId: string, build: string) => Promise<void>;
 }
 
 export interface UpdateOptions {
   dataDir: string;
   databasePath: string;
-  currentCacheId: () => number | undefined;
+  currentRevision: () => Revision | undefined;
   onUpdated: () => void;
 }
 
@@ -24,8 +24,8 @@ export type UpdateResult = "no-complete-cache" | "up-to-date" | "updated";
 const loaderScript = fileURLToPath(new URL(`./load${extname(fileURLToPath(import.meta.url))}`, import.meta.url));
 
 /** Decoding runs in a child process so its ~800 MB working set is returned to the OS and the server never stalls. */
-function runLoader(cacheDir: string, databasePath: string, cacheId: string): Promise<void> {
-  const args = [...process.execArgv, loaderScript, cacheDir, databasePath, cacheId];
+function runLoader(cacheDir: string, databasePath: string, cacheId: string, build: string): Promise<void> {
+  const args = [...process.execArgv, loaderScript, cacheDir, databasePath, cacheId, build];
   return new Promise((resolve, reject) => {
     execFile(process.execPath, args, { maxBuffer: 10 * 1024 * 1024 }, (error, _stdout, stderr) => {
       if (!error) return resolve();
@@ -62,8 +62,9 @@ async function removeOtherRevisions(cacheRoot: string, keep: string): Promise<vo
 export async function updateOnce(options: UpdateOptions, deps: UpdateDeps = realDeps): Promise<UpdateResult> {
   const latest = pickLatestCache(await deps.fetchCaches());
   if (!latest) return "no-complete-cache";
-  const current = options.currentCacheId();
-  if (current !== undefined && latest.id <= current) return "up-to-date";
+  const revision = revisionOf(latest);
+  const current = options.currentRevision();
+  if (current && !isNewer(revision, current)) return "up-to-date";
 
   const id = String(latest.id);
   const cacheRoot = join(options.dataDir, "cache");
@@ -74,12 +75,12 @@ export async function updateOnce(options: UpdateOptions, deps: UpdateDeps = real
   await mkdir(cacheRoot, { recursive: true });
   await rm(partialDir, { recursive: true, force: true });
   try {
-    console.log(`Updating to OpenRS2 cache ${id}${current === undefined ? "" : ` (was ${current})`}`);
+    console.log(`Updating to OpenRS2 cache ${id}, build ${revision.build}${current ? ` (was ${current.id}, build ${current.build})` : ""}`);
     await deps.download(diskStoreUrl(latest), zipPath);
     await deps.extract(zipPath, partialDir);
     await rm(revisionDir, { recursive: true, force: true });
     await rename(partialDir, revisionDir);
-    await deps.load(revisionDir, options.databasePath, id);
+    await deps.load(revisionDir, options.databasePath, id, String(revision.build));
   } catch (error) {
     await rm(revisionDir, { recursive: true, force: true });
     throw error;
@@ -93,17 +94,21 @@ export async function updateOnce(options: UpdateOptions, deps: UpdateDeps = real
   return "updated";
 }
 
-/** Checks now and then every `intervalMs`, waiting for each run to finish; a failed run is logged and retried next time. */
+const RETRY_AFTER_FAILURE_MS = 10 * 60 * 1000;
+
+/** Checks now and then every `intervalMs`, waiting for each run to finish; a failed run is logged and retried sooner. */
 export function startUpdateLoop(options: UpdateOptions, intervalMs: number, deps: UpdateDeps = realDeps): () => void {
   let timer: NodeJS.Timeout | undefined;
   let stopped = false;
   const run = async () => {
+    let delay = intervalMs;
     try {
       console.log(`Update check: ${await updateOnce(options, deps)}`);
     } catch (error) {
       console.error("Update failed, still serving the previous data:", error);
+      delay = Math.min(intervalMs, RETRY_AFTER_FAILURE_MS);
     }
-    if (!stopped) timer = setTimeout(run, intervalMs);
+    if (!stopped) timer = setTimeout(run, delay);
   };
   void run();
   return () => {
