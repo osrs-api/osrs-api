@@ -73,6 +73,9 @@ function entitySchema(type: EntityType): Schema {
   return { type: "object", required: Object.keys(properties), properties };
 }
 
+const listName = (type: EntityType) => `${SCHEMA_NAME[type]}List`;
+const detailName = (type: EntityType) => `${SCHEMA_NAME[type]}Detail`;
+
 function detailSchema(type: EntityType): Schema {
   return {
     allOf: [ref(SCHEMA_NAME[type])],
@@ -132,7 +135,7 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
         summary: "Which game cache the data was built from, and how the last update check went",
         description: "Always has `cacheId`, `build`, `loadedAt` and `schema`. When automatic updates are on it also has `lastCheckedAt` and `lastCheckResult` (`updated`, `up-to-date`, `no-complete-cache` or `failed`), plus `lastError` after a failure. Alert on `failed`, or on an old `lastCheckedAt`. Before the first load only the update fields are present.",
         responses: {
-          "200": jsonResponse("Build metadata and update status", { type: "object", additionalProperties: { type: "string" } }),
+          "200": jsonResponse("Build metadata and update status", ref("Revision")),
           ...extraErrors,
         },
       },
@@ -147,7 +150,7 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
         summary: `List or search ${collection}`,
         parameters: listParameters(type),
         responses: {
-          "200": jsonResponse("A page of results, ordered by id", listSchema(type)),
+          "200": jsonResponse("A page of results, ordered by id", ref(listName(type))),
           "304": { description: "Unchanged since the request's `If-None-Match` ETag; no body" },
           "400": errorResponse("Invalid query parameter"),
           "503": unavailable,
@@ -161,7 +164,7 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
         summary: `Get one ${name.toLowerCase()} by id, with its related variants`,
         parameters: [{ name: "id", in: "path", required: true, schema: { ...integer, minimum: 0 } }],
         responses: {
-          "200": jsonResponse(`The ${name.toLowerCase()} and its relations`, detailSchema(type)),
+          "200": jsonResponse(`The ${name.toLowerCase()} and its relations`, ref(detailName(type))),
           "304": { description: "Unchanged since the request's `If-None-Match` ETag; no body" },
           "400": errorResponse("Invalid id"),
           "404": errorResponse("No such id"),
@@ -204,7 +207,14 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
             condition: ref("Condition"),
           },
         },
-        ...Object.fromEntries((Object.keys(FIELDS) as EntityType[]).map((type) => [SCHEMA_NAME[type], entitySchema(type)])),
+        Revision: { type: "object", additionalProperties: { type: "string" } },
+        ...Object.fromEntries(
+          (Object.keys(FIELDS) as EntityType[]).flatMap((type) => [
+            [SCHEMA_NAME[type], entitySchema(type)],
+            [listName(type), listSchema(type)],
+            [detailName(type), detailSchema(type)],
+          ]),
+        ),
       },
     },
   };
