@@ -7,7 +7,7 @@ import { fixtureItems, fixtureNpcs, fixtureObjects } from "./testing/fixtures.js
 const { entities, relations } = buildEntities(fixtureItems, fixtureNpcs, fixtureObjects);
 const db = createDatabase(":memory:");
 populate(db, entities, relations, { cacheId: "2807", loadedAt: "2026-12-17T00:00:00Z" });
-const app = createApp(db);
+const app = createApp(() => db);
 
 async function get(path: string) {
   const response = await app.request(path);

@@ -14,7 +14,7 @@ export interface OpenRs2Cache {
 
 export const OPENRS2_CACHES_URL = "https://archive.openrs2.org/caches.json";
 
-const USER_AGENT = "osrs-api (open-source OSRS static data API)";
+export const USER_AGENT = "osrs-api (open-source OSRS static data API)";
 
 export function isCompleteLiveOsrsCache(cache: OpenRs2Cache): boolean {
   return (
@@ -39,7 +39,7 @@ export function diskStoreUrl(cache: Pick<OpenRs2Cache, "scope" | "id">): string 
 }
 
 export async function fetchCaches(url = OPENRS2_CACHES_URL, fetchImpl: typeof fetch = fetch): Promise<OpenRs2Cache[]> {
-  const response = await fetchImpl(url, { headers: { "User-Agent": USER_AGENT } });
+  const response = await fetchImpl(url, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(30_000) });
   if (!response.ok) {
     throw new Error(`OpenRS2 caches.json returned ${response.status}`);
   }

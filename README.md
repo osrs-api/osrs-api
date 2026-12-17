@@ -2,27 +2,35 @@
 
 An open source, self-hostable REST API for Old School RuneScape static game data: items, NPCs, objects and more, decoded straight from the game cache.
 
-> **Status: early.** Items, NPCs and objects are served from a local database you build from a cache you supply; the automatic OpenRS2 download and update loop are not written yet. See the [roadmap](#roadmap).
+> **Status: early.** Items, NPCs and objects are served and kept up to date automatically. See the [roadmap](#roadmap).
 
 This project is not affiliated with or endorsed by Jagex Ltd. Old School RuneScape is a trademark of Jagex Ltd.
 
 ## Run it
 
-Until the automatic download lands, decode a cache directory you already have (for example an OpenRS2 `disk.zip`, unpacked) into the data volume, then start the server:
-
 ```bash
-docker compose run --rm -v /path/to/cache:/cache:ro --entrypoint node server --no-warnings dist/load.js /cache /data/osrs.db
 docker compose up -d server
+curl localhost:3000/health
 curl "localhost:3000/items?name=Abyssal%20whip&kind=all"
 ```
+
+On first start the server downloads the latest complete cache (about 215 MB) and decodes it, which takes a minute or two. Until then data routes answer 503 and `/health` works. After that it checks every 6 hours and swaps in new revisions without a restart.
+
+| Variable | Default | |
+|---|---|---|
+| `PORT` | `3000` | |
+| `DATA_DIR` | `data` (`/data` in the image) | Database and cache live here |
+| `DB_PATH` | `$DATA_DIR/osrs.db` | |
+| `UPDATE_INTERVAL_HOURS` | `6` | `0` turns updates off; build the database yourself with `load` |
 
 Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /revision`, `GET /health`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md).
 
 ## How it works
 
 - **No game data is bundled or redistributed.** The container downloads the latest complete cache revision from the [OpenRS2 archive](https://archive.openrs2.org) and decodes it locally, so every deployment reads Jagex's data directly and stays current on its own.
-- The server polls OpenRS2 and only adopts a revision once it reports itself complete, so it handles the delay between a game update and the cache upload.
-- Data lives in one SQLite file on the `/data` volume.
+- The server polls OpenRS2 and only adopts a revision once it reports itself complete, so it handles the delay between a game update and the cache upload. A new revision is decoded into a fresh database that replaces the live one in a single rename; if anything fails, the previous data keeps serving and the next check retries.
+- The extracted cache stays in `/data/cache/<id>` (`/data/cache/current` points at it) for the optional icon renderer.
+- Data lives in one SQLite file on the `/data` volume, rebuilt in a few seconds per revision.
 
 ### Optional: item icons
 

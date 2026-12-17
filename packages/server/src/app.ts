@@ -32,32 +32,33 @@ function parseListOptions(type: EntityType, query: Query): ListOptions | string 
   return { name: query.name, contains: query.q, kinds, limit, offset };
 }
 
-export function createApp(db?: DatabaseSync): Hono {
+/** `getDb` is called per request so a freshly loaded database can replace the old one without a restart. */
+export function createApp(getDb: () => DatabaseSync | undefined = () => undefined): Hono {
   const app = new Hono();
 
   app.get("/health", (c) => c.json({ status: "ok" }));
 
   app.use("*", async (c, next) => {
-    if (!db) return c.json({ error: "Game data has not been loaded yet" }, 503);
+    if (!getDb()) return c.json({ error: "Game data has not been loaded yet" }, 503);
     await next();
   });
 
-  app.get("/revision", (c) => c.json(getMeta(db!)));
+  app.get("/revision", (c) => c.json(getMeta(getDb()!)));
 
   for (const [collection, type] of Object.entries(COLLECTIONS)) {
     app.get(`/${collection}`, (c) => {
       const options = parseListOptions(type, c.req.query());
       if (typeof options === "string") return c.json({ error: options }, 400);
-      const { rows, total } = listEntities(db!, type, options);
+      const { rows, total } = listEntities(getDb()!, type, options);
       return c.json({ data: rows, total, limit: options.limit, offset: options.offset });
     });
 
     app.get(`/${collection}/:id`, (c) => {
       const id = Number(c.req.param("id"));
       if (!Number.isInteger(id) || id < 0) return c.json({ error: "id must be a non-negative integer" }, 400);
-      const entity = getEntity(db!, type, id);
+      const entity = getEntity(getDb()!, type, id);
       if (!entity) return c.json({ error: `No ${type} with id ${id}` }, 404);
-      return c.json({ ...entity, relations: getRelations(db!, type, id) });
+      return c.json({ ...entity, relations: getRelations(getDb()!, type, id) });
     });
   }
 

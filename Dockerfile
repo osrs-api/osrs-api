@@ -11,7 +11,7 @@ FROM node:22-slim
 COPY --from=build /app /app
 RUN mkdir /data && chown node:node /data
 WORKDIR /app/packages/server
-ENV PORT=3000 DB_PATH=/data/osrs.db
+ENV PORT=3000 DATA_DIR=/data
 EXPOSE 3000
 USER node
 HEALTHCHECK --interval=30s CMD node -e "fetch('http://localhost:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"

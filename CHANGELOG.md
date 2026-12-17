@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+### Added
+- The server downloads the newest complete revision from OpenRS2 on first start, then checks every 6 hours (`UPDATE_INTERVAL_HOURS`, `0` to turn off) and swaps in new revisions without a restart. A failed update keeps the previous data serving.
+- The extracted cache is kept at `/data/cache/current` for the icon renderer.
+
+### Changed
+- `/data` is now configured with `DATA_DIR`; `DB_PATH` still overrides the database location.
+
 ## [0.1.0] - 2026-12-17
 ### Added
 - Items, NPCs and objects are decoded from a game cache into SQLite and served at `/items`, `/npcs` and `/objects` (list with filters and paging, and by id), plus `/revision`.
