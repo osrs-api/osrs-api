@@ -39,6 +39,8 @@ Interactive docs are at `/docs` and the OpenAPI 3.1 spec at `/openapi.json`. The
 
 Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /revision`, `GET /health`, `GET /docs`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md).
 
+Data responses carry an `ETag` and `Cache-Control: max-age=300` (`public`, or `private` when an API key is set), so browsers and CDNs can reuse them and revalidate with `If-None-Match` for an empty `304`. This saves bandwidth; the server still runs the query to compute the tag.
+
 ## How it works
 
 - **No game data is bundled or redistributed.** The container downloads the latest complete cache revision from the [OpenRS2 archive](https://archive.openrs2.org) and decodes it locally, so every deployment reads Jagex's data directly and stays current on its own.
@@ -75,8 +77,7 @@ Layout:
 |---|---|
 | `packages/server` | The API (Hono, TypeScript) |
 | `services/icon-renderer` | Optional Java icon renderer built on RuneLite's `net.runelite:cache` |
-| `SPIKE.md` | Findings from decoding a real cache: what is in it, what is not, and how it was verified |
-| `spike/` | Throwaway scripts behind those findings |
+| `SPIKE.md` | Findings from decoding a real cache: what is in it, what is not, and how it was verified. The scripts behind it were removed; they are in git history before 0.4.2 |
 
 ## Roadmap
 

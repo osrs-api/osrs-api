@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+### Added
+- Item, NPC and object responses carry an `ETag` and a five-minute `Cache-Control`, and answer `If-None-Match` with an empty `304` that keeps the CORS and rate limit headers. Responses are `private` when an API key is set.
+
+## [0.4.2] - 2026-12-18
+### Changed
+- Removed the throwaway analysis scripts in `spike/`. `SPIKE.md` keeps the findings, and the scripts remain in git history.
+
 ## [0.4.1] - 2026-12-18
 ### Fixed
 - A decoding run killed for lack of memory now reports "killed by SIGKILL, usually out of memory" instead of an unrelated SQLite warning, and the loader no longer prints that warning.

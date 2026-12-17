@@ -23,7 +23,7 @@ describe("OpenAPI spec", () => {
       .filter((route) => route.method === "GET" && !["/docs", "/openapi.json"].includes(route.path))
       .map((route) => route.path.replace(/:(\w+)/g, "{$1}"))
       .sort();
-    expect(Object.keys(spec.paths).sort()).toEqual(served);
+    expect(Object.keys(spec.paths).sort()).toEqual([...new Set(served)]);
   });
 
   it.each([
