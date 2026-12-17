@@ -1,0 +1,19 @@
+services:
+  server:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - osrs-data:/data
+
+  # Optional. Renders item icons from the cache the server keeps in /data.
+  # Run on demand: docker compose --profile icons run --rm icons
+  icons:
+    profiles: ["icons"]
+    build: ./services/icon-renderer
+    command: ["/data/cache/current", "/data/images/items"]
+    volumes:
+      - osrs-data:/data
+
+volumes:
+  osrs-data:
