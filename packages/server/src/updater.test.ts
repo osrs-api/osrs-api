@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenRs2Cache } from "./openrs2.js";
-import { startUpdateLoop, updateOnce, type UpdateDeps, type UpdateOptions } from "./updater.js";
+import { startUpdateLoop, updateOnce, type UpdateDeps, type UpdateOptions, type UpdateStatus } from "./updater.js";
 
 const cache = (id: number, overrides: Partial<OpenRs2Cache> = {}): OpenRs2Cache => ({
   id,
@@ -25,6 +25,7 @@ let dir: string;
 let loaded: { id: number; build: number } | undefined;
 let updatedCalls: number;
 let calls: string[];
+let checks: UpdateStatus[];
 
 function deps(overrides: Partial<UpdateDeps> = {}): UpdateDeps {
   return {
@@ -51,6 +52,7 @@ const options = (): UpdateOptions => ({
   databasePath: join(dir, "osrs.db"),
   currentRevision: () => loaded,
   onUpdated: () => void updatedCalls++,
+  onCheck: (status) => void checks.push(status),
 });
 
 beforeEach(async () => {
@@ -58,6 +60,7 @@ beforeEach(async () => {
   loaded = undefined;
   updatedCalls = 0;
   calls = [];
+  checks = [];
 });
 afterEach(() => rm(dir, { recursive: true, force: true }));
 
@@ -123,6 +126,52 @@ describe("updateOnce", () => {
     const failing = deps({ download: async () => { throw new Error("offline"); } });
     await expect(updateOnce(options(), failing)).rejects.toThrow("offline");
     expect(await readdir(join(dir, "cache"))).toEqual([]);
+  });
+});
+
+describe("startUpdateLoop status", () => {
+  const quietConsole = () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  };
+
+  it("reports when each check ran and what it found", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-18T10:00:00Z") });
+    quietConsole();
+    try {
+      loaded = { id: 2807, build: 243 };
+      const stop = startUpdateLoop(options(), 1000, deps({ fetchCaches: async () => [cache(2807)] }));
+      await vi.advanceTimersByTimeAsync(10);
+      stop();
+      expect(checks).toEqual([{ lastCheckedAt: "2026-12-18T10:00:00.000Z", lastCheckResult: "up-to-date" }]);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("reports a failure with a short message, and clears it after the next success", async () => {
+    vi.useFakeTimers();
+    quietConsole();
+    try {
+      let attempts = 0;
+      const flaky = deps({
+        fetchCaches: async () => {
+          if (attempts++ === 0) throw new Error(`Loader failed: ${"x".repeat(500)}\nsecond line`);
+          return [];
+        },
+      });
+      const stop = startUpdateLoop(options(), 1000, flaky);
+      await vi.advanceTimersByTimeAsync(1100);
+      stop();
+      expect(checks[0]).toMatchObject({ lastCheckResult: "failed" });
+      expect(checks[0]!.lastError).toHaveLength(200);
+      expect(checks[0]!.lastError).not.toContain("second line");
+      expect(checks[1]).toEqual({ lastCheckedAt: expect.any(String), lastCheckResult: "no-complete-cache" });
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
   });
 });
 

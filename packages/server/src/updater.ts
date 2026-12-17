@@ -17,9 +17,13 @@ export interface UpdateOptions {
   databasePath: string;
   currentRevision: () => Revision | undefined;
   onUpdated: () => void;
+  onCheck: (status: UpdateStatus) => void;
 }
 
 export type UpdateResult = "no-complete-cache" | "up-to-date" | "updated";
+
+/** Shown by /revision: `lastCheckedAt`, `lastCheckResult` (an UpdateResult or "failed") and, after a failure, `lastError`. */
+export type UpdateStatus = Record<string, string>;
 
 const loaderScript = fileURLToPath(new URL(`./load${extname(fileURLToPath(import.meta.url))}`, import.meta.url));
 
@@ -103,9 +107,13 @@ export function startUpdateLoop(options: UpdateOptions, intervalMs: number, deps
   const run = async () => {
     let delay = intervalMs;
     try {
-      console.log(`Update check: ${await updateOnce(options, deps)}`);
+      const result = await updateOnce(options, deps);
+      console.log(`Update check: ${result}`);
+      options.onCheck({ lastCheckedAt: new Date().toISOString(), lastCheckResult: result });
     } catch (error) {
       console.error("Update failed, still serving the previous data:", error);
+      const message = error instanceof Error ? error.message : String(error);
+      options.onCheck({ lastCheckedAt: new Date().toISOString(), lastCheckResult: "failed", lastError: message.split("\n")[0]!.slice(0, 200) });
       delay = Math.min(intervalMs, RETRY_AFTER_FAILURE_MS);
     }
     if (!stopped) timer = setTimeout(run, delay);

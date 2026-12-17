@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
 import { getMeta, openReadOnly, readRevision } from "./db.js";
-import { startUpdateLoop } from "./updater.js";
+import { startUpdateLoop, type UpdateStatus } from "./updater.js";
 
 const port = Number(process.env.PORT ?? 3000);
 const dataDir = process.env.DATA_DIR ?? "data";
@@ -45,7 +45,9 @@ function openExisting(path: string) {
 
 let database = openExisting(databasePath);
 
-serve({ fetch: createApp(() => database, appOptions).fetch, port }, () => {
+let updateStatus: UpdateStatus = {};
+
+serve({ fetch: createApp(() => database, { ...appOptions, getUpdateStatus: () => updateStatus }).fetch, port }, () => {
   console.log(`osrs-api listening on :${port}`);
 });
 
@@ -57,6 +59,9 @@ if (updateIntervalHours === 0) {
       dataDir,
       databasePath,
       currentRevision: () => database && readRevision(database),
+      onCheck: (status) => {
+        updateStatus = status;
+      },
       onUpdated: () => {
         const previous = database;
         database = openReadOnly(databasePath);

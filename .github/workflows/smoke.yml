@@ -1,0 +1,30 @@
+name: Smoke test against the real archive
+
+# The normal CI never downloads a real cache. This weekly run does what a new user does: start the
+# image and wait for it to fetch, decode and serve the newest OpenRS2 revision, so a game update that
+# breaks the decoder shows up here before it shows up in someone's deployment.
+on:
+  schedule:
+    - cron: "17 9 * * 4"
+  workflow_dispatch:
+
+jobs:
+  real-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t osrs-api .
+      - run: docker run -d --name osrs-api -p 3000:3000 osrs-api
+      - name: Wait for the first update
+        run: |
+          for i in $(seq 1 100); do
+            curl -sf localhost:3000/revision | grep -q '"cacheId"' && break
+            sleep 6
+          done
+          curl -sf localhost:3000/revision | tee revision.json
+          grep -q '"lastCheckResult":"updated"' revision.json
+      - name: Query real data
+        run: curl -sf "localhost:3000/items?name=Abyssal%20whip" | grep -q '"id":4151'
+      - if: failure()
+        run: docker logs osrs-api

@@ -114,13 +114,26 @@ describe("detail endpoints", () => {
 
 describe("revision and missing data", () => {
   it("reports what was loaded", async () => {
-    expect((await get("/revision")).body).toEqual({ cacheId: "2807", loadedAt: "2026-12-17T00:00:00Z" });
+    expect((await get("/revision")).body).toEqual({ cacheId: "2807", loadedAt: "2026-12-17T00:00:00Z", schema: "1" });
+  });
+
+  it("shows a failed first download even though no data has loaded", async () => {
+    const status = { lastCheckedAt: "2026-12-18T00:00:00Z", lastCheckResult: "failed", lastError: "offline" };
+    const empty = createApp(() => undefined, { getUpdateStatus: () => status });
+    expect(await (await empty.request("/revision")).json()).toEqual(status);
+  });
+
+  it("adds the update status when the server provides one", async () => {
+    const status = { lastCheckedAt: "2026-12-18T00:00:00Z", lastCheckResult: "failed", lastError: "offline" };
+    const withStatus = createApp(() => db, { getUpdateStatus: () => status });
+    const body = await (await withStatus.request("/revision")).json();
+    expect(body).toMatchObject({ cacheId: "2807", ...status });
   });
 
   it("answers 503 for data routes, but still health, before any data is loaded", async () => {
     const empty = createApp();
     expect((await empty.request("/health")).status).toBe(200);
     expect((await empty.request("/items/1")).status).toBe(503);
-    expect((await empty.request("/revision")).status).toBe(503);
+    expect((await empty.request("/revision")).status).toBe(200);
   });
 });

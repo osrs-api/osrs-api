@@ -29,6 +29,8 @@ On first start the server downloads the latest complete cache (about 215 MB) and
 
 `/health`, `/docs` and `/openapi.json` never need a key; `/health` is never rate limited. The limiter keeps its counts in memory, so with several replicas each enforces the limit separately.
 
+`GET /revision` also shows how the last update check went: `lastCheckedAt`, `lastCheckResult` (`updated`, `up-to-date`, `no-complete-cache` or `failed`) and `lastError` after a failure. It works before the first load too. If you run this for others, alert on `failed` or on an old `lastCheckedAt`. A weekly GitHub workflow (`smoke.yml`) starts the image against the real archive for the same reason.
+
 Interactive docs are at `/docs` and the OpenAPI 3.1 spec at `/openapi.json`. The docs page loads its UI script from jsDelivr (version-pinned and integrity-checked), so it needs internet access in the browser; the spec does not.
 
 Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /revision`, `GET /health`, `GET /docs`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md).

@@ -24,6 +24,15 @@ describe("readRevision", () => {
     expect(readRevision(db)).toBeUndefined();
   });
 
+  it("returns undefined for a database made by a different schema version", () => {
+    const db = createDatabase(":memory:");
+    populate(db, [], [], { cacheId: "2807", build: "243" });
+    db.exec("UPDATE meta SET value = '0' WHERE key = 'schema'");
+    expect(readRevision(db)).toBeUndefined();
+    db.exec("DELETE FROM meta WHERE key = 'schema'");
+    expect(readRevision(db)).toBeUndefined();
+  });
+
   it("returns undefined for an empty or damaged file instead of throwing", async () => {
     await writeFile(join(dir, "empty.db"), "");
     expect(readRevision(openReadOnly(join(dir, "empty.db")))).toBeUndefined();

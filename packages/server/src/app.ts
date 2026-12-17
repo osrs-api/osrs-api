@@ -40,13 +40,15 @@ export interface AppOptions {
   /** How many reverse proxies sit in front, so X-Forwarded-For can be trusted; 0 uses the socket address. */
   trustProxyHops?: number;
   corsOrigin?: string | string[];
+  /** Extra fields for /revision, such as when the last update check ran and whether it failed. */
+  getUpdateStatus?: () => Record<string, string>;
 }
 
 const RATE_LIMIT_HEADERS = ["RateLimit-Limit", "RateLimit-Remaining", "RateLimit-Reset", "Retry-After"];
 
 /** `getDb` is called per request so a freshly loaded database can replace the old one without a restart. */
 export function createApp(getDb: () => DatabaseSync | undefined = () => undefined, options: AppOptions = {}): Hono {
-  const { apiKeys = [], rateLimitPerMinute = 0, trustProxyHops = 0, corsOrigin = "*" } = options;
+  const { apiKeys = [], rateLimitPerMinute = 0, trustProxyHops = 0, corsOrigin = "*", getUpdateStatus } = options;
   const app = new Hono();
 
   app.use("*", cors({ origin: corsOrigin, allowMethods: ["GET", "HEAD", "OPTIONS"], allowHeaders: ["Authorization"], exposeHeaders: RATE_LIMIT_HEADERS, maxAge: 86400 }));
@@ -65,14 +67,18 @@ export function createApp(getDb: () => DatabaseSync | undefined = () => undefine
     app.use("*", bearerAuth({ token: apiKeys, noAuthenticationHeader: invalid, invalidAuthenticationHeader: invalid, invalidToken: invalid }));
   }
 
+  // Before the first load there is no database, but a failed first download is exactly what this has to show.
+  app.get("/revision", (c) => {
+    const db = getDb();
+    return c.json({ ...(db ? getMeta(db) : {}), ...getUpdateStatus?.() });
+  });
+
   app.use("*", async (c, next) => {
     if (!getDb()) return c.json({ error: "Game data has not been loaded yet" }, 503);
     await next();
   });
 
-  app.get("/revision", (c) => c.json(getMeta(getDb()!)));
-
-  for (const [collection, type] of Object.entries(COLLECTIONS)) {
+    for (const [collection, type] of Object.entries(COLLECTIONS)) {
     app.get(`/${collection}`, (c) => {
       const options = parseListOptions(type, c.req.query());
       if (typeof options === "string") return c.json({ error: options }, 400);
