@@ -129,10 +129,10 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
     "/revision": {
       get: {
         tags: ["Meta"],
-        summary: "Which game cache the data was built from",
+        summary: "Which game cache the data was built from, and how the last update check went",
+        description: "Always has `cacheId`, `build`, `loadedAt` and `schema`. When automatic updates are on it also has `lastCheckedAt` and `lastCheckResult` (`updated`, `up-to-date`, `no-complete-cache` or `failed`), plus `lastError` after a failure. Alert on `failed`, or on an old `lastCheckedAt`. Before the first load only the update fields are present.",
         responses: {
-          "200": jsonResponse("Build metadata", { type: "object", additionalProperties: { type: "string" } }),
-          "503": unavailable,
+          "200": jsonResponse("Build metadata and update status", { type: "object", additionalProperties: { type: "string" } }),
           ...extraErrors,
         },
       },
