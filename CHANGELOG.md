@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-18
+### Fixed
+- The database now records a schema version, and a database made by an older version of the server is rebuilt on the next start instead of being kept until the next game update.
+
 ## [0.3.1] - 2026-12-18
 ### Fixed
 - The updater no longer moves to an older game version when OpenRS2 imports an old cache late; it now compares the game build before the OpenRS2 id. Existing databases are rebuilt once so they record their build.

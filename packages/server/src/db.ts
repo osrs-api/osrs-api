@@ -3,6 +3,9 @@ import { DatabaseSync } from "node:sqlite";
 import type { Revision } from "./openrs2.js";
 import type { Condition, Entity, EntityKind, EntityType, Relation, RelationType } from "./model.js";
 
+/** Bump when the tables or the decoded fields change, so existing databases are rebuilt on the next start. */
+export const SCHEMA_VERSION = 1;
+
 const SCHEMA = `
   CREATE TABLE entities (
     type TEXT NOT NULL,
@@ -70,7 +73,7 @@ export function populate(db: DatabaseSync, entities: Entity[], relations: Relati
     for (const r of relations) {
       insertRelation.run(r.type, r.from, r.relation, r.to, r.condition ? JSON.stringify(r.condition) : null);
     }
-    for (const [key, value] of Object.entries(meta)) insertMeta.run(key, value);
+    for (const [key, value] of Object.entries({ ...meta, schema: String(SCHEMA_VERSION) })) insertMeta.run(key, value);
     db.exec("COMMIT");
   } catch (error) {
     db.exec("ROLLBACK");
@@ -157,10 +160,11 @@ export function getRelations(db: DatabaseSync, type: EntityType, id: number): Re
   }));
 }
 
-/** Undefined for a file that is empty, damaged or from before builds were recorded, so the caller rebuilds it. */
+/** Undefined for a file that is empty, damaged, or made by an older schema, so the caller rebuilds it. */
 export function readRevision(db: DatabaseSync): Revision | undefined {
   try {
-    const { cacheId, build } = getMeta(db);
+    const { cacheId, build, schema } = getMeta(db);
+    if (schema !== String(SCHEMA_VERSION)) return undefined;
     const revision = { id: Number(cacheId), build: Number(build) };
     return cacheId && build && Number.isFinite(revision.id) && Number.isFinite(revision.build) ? revision : undefined;
   } catch {

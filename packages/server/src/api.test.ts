@@ -114,7 +114,7 @@ describe("detail endpoints", () => {
 
 describe("revision and missing data", () => {
   it("reports what was loaded", async () => {
-    expect((await get("/revision")).body).toEqual({ cacheId: "2807", loadedAt: "2026-12-17T00:00:00Z" });
+    expect((await get("/revision")).body).toEqual({ cacheId: "2807", loadedAt: "2026-12-17T00:00:00Z", schema: "1" });
   });
 
   it("answers 503 for data routes, but still health, before any data is loaded", async () => {
