@@ -13,12 +13,23 @@ const complete: OpenRs2Cache = {
   groups: 121759,
   valid_groups: 121759,
   disk_store_valid: true,
+  builds: [{ major: 243, minor: null }],
 };
 
 describe("pickLatestCache", () => {
   it("picks the highest id among complete live OSRS caches", () => {
     const newer = { ...complete, id: 2807 };
     expect(pickLatestCache([complete, newer, { ...complete, id: 2778 }])).toEqual(newer);
+  });
+
+  it("prefers a newer game build over a higher id, since ids follow import order", () => {
+    const lateImportOfOldBuild = { ...complete, id: 2900, builds: [{ major: 200, minor: null }] };
+    expect(pickLatestCache([complete, lateImportOfOldBuild])).toEqual(complete);
+  });
+
+  it("breaks a tie on build by the higher id", () => {
+    const sameBuild = { ...complete, id: 2797 };
+    expect(pickLatestCache([sameBuild, complete])).toEqual(sameBuild);
   });
 
   it("skips a newer cache whose upload is still incomplete", () => {

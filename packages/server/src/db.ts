@@ -1,5 +1,6 @@
-import { renameSync, rmSync } from "node:fs";
+import { closeSync, fsyncSync, openSync, renameSync, rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import type { Revision } from "./openrs2.js";
 import type { Condition, Entity, EntityKind, EntityType, Relation, RelationType } from "./model.js";
 
 const SCHEMA = `
@@ -77,7 +78,7 @@ export function populate(db: DatabaseSync, entities: Entity[], relations: Relati
   }
 }
 
-/** Builds the file beside its destination and renames it into place, so readers never see a half-written database. */
+/** Builds the file beside its destination, flushes it, and renames it into place, so a crash leaves the old file or the whole new one. */
 export function writeDatabase(path: string, entities: Entity[], relations: Relation[], meta: Record<string, string>): void {
   const temporary = `${path}.tmp`;
   rmSync(temporary, { force: true });
@@ -87,6 +88,12 @@ export function writeDatabase(path: string, entities: Entity[], relations: Relat
     populate(db, entities, relations, meta);
   } finally {
     db.close();
+  }
+  const fd = openSync(temporary, "r+");
+  try {
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
   }
   renameSync(temporary, path);
 }
@@ -148,6 +155,17 @@ export function getRelations(db: DatabaseSync, type: EntityType, id: number): Re
     kind: row.kind as EntityKind,
     ...(row.condition ? { condition: JSON.parse(row.condition as string) as Condition } : {}),
   }));
+}
+
+/** Undefined for a file that is empty, damaged or from before builds were recorded, so the caller rebuilds it. */
+export function readRevision(db: DatabaseSync): Revision | undefined {
+  try {
+    const { cacheId, build } = getMeta(db);
+    const revision = { id: Number(cacheId), build: Number(build) };
+    return cacheId && build && Number.isFinite(revision.id) && Number.isFinite(revision.build) ? revision : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function getMeta(db: DatabaseSync): Record<string, string> {

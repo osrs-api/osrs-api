@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
-import { getMeta, openReadOnly } from "./db.js";
+import { getMeta, openReadOnly, readRevision } from "./db.js";
 import { startUpdateLoop } from "./updater.js";
 
 const port = Number(process.env.PORT ?? 3000);
@@ -30,7 +30,20 @@ const appOptions = {
   ...(corsOrigins.length > 0 ? { corsOrigin: corsOrigins } : {}),
 };
 
-let database = existsSync(databasePath) ? openReadOnly(databasePath) : undefined;
+function openExisting(path: string) {
+  if (!existsSync(path)) return undefined;
+  const db = openReadOnly(path);
+  try {
+    getMeta(db);
+    return db;
+  } catch {
+    console.warn(`${path} is not a usable database; serving 503 until it is rebuilt`);
+    db.close();
+    return undefined;
+  }
+}
+
+let database = openExisting(databasePath);
 
 serve({ fetch: createApp(() => database, appOptions).fetch, port }, () => {
   console.log(`osrs-api listening on :${port}`);
@@ -43,10 +56,7 @@ if (updateIntervalHours === 0) {
     {
       dataDir,
       databasePath,
-      currentCacheId: () => {
-        const id = database && getMeta(database).cacheId;
-        return id ? Number(id) : undefined;
-      },
+      currentRevision: () => database && readRevision(database),
       onUpdated: () => {
         const previous = database;
         database = openReadOnly(databasePath);

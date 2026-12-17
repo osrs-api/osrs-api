@@ -17,11 +17,12 @@ const cache = (id: number, overrides: Partial<OpenRs2Cache> = {}): OpenRs2Cache 
   groups: 100,
   valid_groups: 100,
   disk_store_valid: true,
+  builds: [{ major: 243, minor: null }],
   ...overrides,
 });
 
 let dir: string;
-let loaded: number | undefined;
+let loaded: { id: number; build: number } | undefined;
 let updatedCalls: number;
 let calls: string[];
 
@@ -37,9 +38,9 @@ function deps(overrides: Partial<UpdateDeps> = {}): UpdateDeps {
       await mkdir(destination, { recursive: true });
       await writeFile(join(destination, "main_file_cache.dat2"), "data");
     },
-    load: async (_cacheDir, _db, id) => {
-      calls.push(`load ${id}`);
-      loaded = Number(id);
+    load: async (_cacheDir, _db, id, build) => {
+      calls.push(`load ${id} build ${build}`);
+      loaded = { id: Number(id), build: Number(build) };
     },
     ...overrides,
   };
@@ -48,7 +49,7 @@ function deps(overrides: Partial<UpdateDeps> = {}): UpdateDeps {
 const options = (): UpdateOptions => ({
   dataDir: dir,
   databasePath: join(dir, "osrs.db"),
-  currentCacheId: () => loaded,
+  currentRevision: () => loaded,
   onUpdated: () => void updatedCalls++,
 });
 
@@ -63,7 +64,7 @@ afterEach(() => rm(dir, { recursive: true, force: true }));
 describe("updateOnce", () => {
   it("adopts the newest complete revision, skipping one that is still uploading", async () => {
     expect(await updateOnce(options(), deps())).toBe("updated");
-    expect(calls).toEqual(["download https://archive.openrs2.org/caches/runescape/2807/disk.zip", "extract", "load 2807"]);
+    expect(calls).toEqual(["download https://archive.openrs2.org/caches/runescape/2807/disk.zip", "extract", "load 2807 build 243"]);
     expect(updatedCalls).toBe(1);
   });
 
@@ -75,14 +76,33 @@ describe("updateOnce", () => {
   });
 
   it("does nothing when the loaded revision is already the newest", async () => {
-    loaded = 2807;
+    loaded = { id: 2807, build: 243 };
     expect(await updateOnce(options(), deps())).toBe("up-to-date");
     expect(calls).toEqual([]);
   });
 
-  it("never goes back to an older revision", async () => {
-    loaded = 2900;
-    expect(await updateOnce(options(), deps())).toBe("up-to-date");
+  it("never goes back to an older game build, even when OpenRS2 gives it a higher id", async () => {
+    loaded = { id: 2807, build: 243 };
+    const lateImport = deps({ fetchCaches: async () => [cache(2807), cache(2900, { builds: [{ major: 200, minor: null }] })] });
+    expect(await updateOnce(options(), lateImport)).toBe("up-to-date");
+    expect(calls).toEqual([]);
+  });
+
+  it("prefers the newer game build over a higher id when choosing what to download", async () => {
+    const lateImport = deps({ fetchCaches: async () => [cache(2807), cache(2900, { builds: [{ major: 200, minor: null }] })] });
+    await updateOnce(options(), lateImport);
+    expect(calls).toContain("load 2807 build 243");
+  });
+
+  it("moves to a newer build even if its id is lower", async () => {
+    loaded = { id: 2900, build: 200 };
+    expect(await updateOnce(options(), deps())).toBe("updated");
+    expect(loaded).toEqual({ id: 2807, build: 243 });
+  });
+
+  it("treats a database with no recorded revision as needing a rebuild", async () => {
+    loaded = undefined;
+    expect(await updateOnce(options(), deps())).toBe("updated");
   });
 
   it("waits when no complete revision exists", async () => {
@@ -91,7 +111,7 @@ describe("updateOnce", () => {
   });
 
   it("keeps the old data and leaves no files behind when the load fails", async () => {
-    loaded = 2806;
+    loaded = { id: 2806, build: 243 };
     await mkdir(join(dir, "cache", "2806"), { recursive: true });
     const failing = deps({ load: async () => { throw new Error("decode failed"); } });
     await expect(updateOnce(options(), failing)).rejects.toThrow("decode failed");
@@ -107,6 +127,26 @@ describe("updateOnce", () => {
 });
 
 describe("startUpdateLoop", () => {
+  it("retries within minutes after a failure, then goes back to the normal interval", async () => {
+    vi.useFakeTimers();
+    try {
+      let checks = 0;
+      const flaky = deps({ fetchCaches: async () => { if (checks++ === 0) throw new Error("offline"); return []; } });
+      const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+      const stop = startUpdateLoop(options(), 6 * 60 * 60 * 1000, flaky);
+      await vi.advanceTimersByTimeAsync(9 * 60 * 1000);
+      expect(checks).toBe(1);
+      await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+      expect(checks).toBe(2);
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+      expect(checks).toBe(2);
+      stop();
+      quiet.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps checking after a failure", async () => {
     vi.useFakeTimers();
     try {

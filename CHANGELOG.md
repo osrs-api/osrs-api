@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-18
+### Fixed
+- The updater no longer moves to an older game version when OpenRS2 imports an old cache late; it now compares the game build before the OpenRS2 id. Existing databases are rebuilt once so they record their build.
+- A failed update is retried after 10 minutes instead of waiting for the full interval, so a bad first start no longer leaves the API without data for hours.
+- An empty or damaged database file no longer blocks updates. It is treated as not loaded, answers 503, and is rebuilt. New databases are flushed to disk before replacing the old one.
+
 ## [0.3.0] - 2026-12-17
 ### Added
 - Interactive API docs at `/docs` and an OpenAPI 3.1 spec at `/openapi.json`.
