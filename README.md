@@ -2,7 +2,7 @@
 
 An open source, self-hostable REST API for Old School RuneScape static game data: items, NPCs, objects and more, decoded straight from the game cache.
 
-> **Status: early.** Items, NPCs and objects are served and kept up to date automatically. See the [roadmap](#roadmap).
+> **Status: early.** Items, NPCs, objects, enums, structs and params are served and kept up to date automatically. See the [roadmap](#roadmap).
 
 This project is not affiliated with or endorsed by Jagex Ltd. Old School RuneScape is a trademark of Jagex Ltd.
 
@@ -37,7 +37,7 @@ On first start the server downloads the latest complete cache (about 215 MB) and
 
 Interactive docs are at `/docs` and the OpenAPI 3.1 spec at `/openapi.json`. The docs page loads its UI script from jsDelivr (version-pinned and integrity-checked), so it needs internet access in the browser; the spec does not.
 
-Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /revision`, `GET /health`, `GET /docs`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md).
+Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /enums`, `/structs`, `/params` and their `/:id`, `GET /revision`, `GET /health`, `GET /docs`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md); enums, structs and params in [docs/game-tables.md](docs/game-tables.md).
 
 Data responses carry an `ETag` and `Cache-Control: max-age=300` (`public`, or `private` when an API key is set), so browsers and CDNs can reuse them and revalidate with `If-None-Match` for an empty `304`. This saves bandwidth; the server still runs the query to compute the tag.
 

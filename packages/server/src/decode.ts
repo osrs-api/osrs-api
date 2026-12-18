@@ -1,5 +1,6 @@
-import { Item, loadCache, NPC, Obj } from "@abextm/cache2/node";
+import { Enum, Item, loadCache, NPC, Obj, Param, Struct } from "@abextm/cache2/node";
 import type { Entity, Relation } from "./model.js";
+import { buildTables, type GameTables } from "./tables.js";
 import { classifyItems, classifyTransformable, cleanName, itemRelations, transformRelations } from "./variants.js";
 
 type ParamValue = string | number | bigint;
@@ -14,9 +15,13 @@ export function optionTexts(ops: ReadonlyMap<number, { text: string | null }>): 
   return Array.from({ length: OPTION_SLOTS }, (_, slot) => ops.get(slot)?.text ?? null);
 }
 
-export interface DecodedCache {
+export interface DecodedEntities {
   entities: Entity[];
   relations: Relation[];
+}
+
+export interface DecodedCache extends DecodedEntities {
+  tables: GameTables;
 }
 
 /**
@@ -42,7 +47,7 @@ function copyFields(item: Item, byId: Map<number, Item>) {
   };
 }
 
-export function buildEntities(items: Item[], npcs: NPC[], objects: Obj[]): DecodedCache {
+export function buildEntities(items: Item[], npcs: NPC[], objects: Obj[]): DecodedEntities {
   const itemKinds = classifyItems(items);
   const itemsById = new Map(items.map((item) => [item.id, item]));
   const entities: Entity[] = [
@@ -109,5 +114,6 @@ export function buildEntities(items: Item[], npcs: NPC[], objects: Obj[]): Decod
 
 export async function decodeCache(cacheDir: string): Promise<DecodedCache> {
   const cache = await loadCache(cacheDir);
-  return buildEntities(await Item.all(cache), await NPC.all(cache), await Obj.all(cache));
+  const decoded = buildEntities(await Item.all(cache), await NPC.all(cache), await Obj.all(cache));
+  return { ...decoded, tables: buildTables(await Enum.all(cache), await Struct.all(cache), await Param.all(cache)) };
 }

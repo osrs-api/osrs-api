@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { buildEntities } from "./decode.js";
-import { createDatabase, populate } from "./db.js";
+import { createDatabase, populate, SCHEMA_VERSION } from "./db.js";
 import { fixtureItems, fixtureNpcs, fixtureObjects } from "./testing/fixtures.js";
 
 const { entities, relations } = buildEntities(fixtureItems, fixtureNpcs, fixtureObjects);
@@ -114,7 +114,7 @@ describe("detail endpoints", () => {
 
 describe("revision and missing data", () => {
   it("reports what was loaded", async () => {
-    expect((await get("/revision")).body).toEqual({ cacheId: "2807", loadedAt: "2026-12-17T00:00:00Z", schema: "1" });
+    expect((await get("/revision")).body).toEqual({ cacheId: "2807", loadedAt: "2026-12-17T00:00:00Z", schema: String(SCHEMA_VERSION) });
   });
 
   it("shows a failed first download even though no data has loaded", async () => {

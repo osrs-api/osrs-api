@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-18
+### Added
+- Enums, structs and params are decoded from the cache and served at `/enums`, `/structs` and `/params`, with filters by type, and `/structs?param=` to find the structs that set a param. See `docs/game-tables.md`.
+
+### Changed
+- The database schema is now version 2, so an existing database is rebuilt from the kept cache on the next start. Decoding peaks at about 830 MB.
+
 ## [0.6.1] - 2026-12-18
 ### Added
 - A security policy that points to GitHub's private vulnerability reporting, and weekly Dependabot updates for npm, GitHub Actions, Docker and Gradle.

@@ -58,6 +58,25 @@ describe.skipIf(!cacheDir)("a real game cache (set OSRS_CACHE_DIR to run)", () =
     expect(copies.sort()).toEqual(["noted_form", "placeholder"]);
   });
 
+  it("decodes the game tables and keeps them consistent with each other", () => {
+    const { enums, structs, params } = decoded.tables;
+    expect(enums.length).toBeGreaterThan(2000);
+    expect(structs.length).toBeGreaterThan(3000);
+    expect(params.length).toBeGreaterThan(1000);
+    const paramIds = new Set(params.map((p) => p.id));
+    const undefinedParams = structs.flatMap((s) => Object.keys(s.params)).filter((id) => !paramIds.has(Number(id)));
+    expect(undefinedParams).toEqual([]);
+    const unsorted = enums.filter((e) => e.entries.some(([key], i) => i > 0 && key < e.entries[i - 1]![0]));
+    expect(unsorted.map((e) => e.id)).toEqual([]);
+  });
+
+  it("types enums and params by name, with only a handful of unnamed types", () => {
+    const { enums, params } = decoded.tables;
+    const types = new Set([...enums.flatMap((e) => [e.keyType, e.valueType]), ...params.map((p) => p.type)]);
+    expect(types).toContain("item");
+    expect([...types].filter((t) => t.startsWith("unknown_")).length).toBeLessThan(5);
+  });
+
   it("links coins to the stack-size variants that change their icon", () => {
     const variants = decoded.relations.filter((r) => r.from === 995 && r.relation === "stack_variant");
     expect(variants.length).toBeGreaterThan(5);

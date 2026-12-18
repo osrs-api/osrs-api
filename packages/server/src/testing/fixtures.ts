@@ -1,4 +1,5 @@
 import type { Item, NPC, Obj } from "@abextm/cache2/node";
+import type { GameTables } from "../tables.js";
 
 type Fields = { id: number } & Record<string, unknown>;
 
@@ -86,3 +87,21 @@ export const fixtureObjects: Obj[] = [
   object({ id: 1, name: "null", varp: 3, multiChildren: [2] }),
   object({ id: 2, name: "Open door" }),
 ];
+
+export const fixtureTables: GameTables = {
+  enums: [
+    { id: 1, keyType: "int", valueType: "item", defaultValue: -1, entries: [[0, 4151], [1, 995]] },
+    { id: 2, keyType: "int", valueType: "string", defaultValue: "", entries: [[0, "Attack"], [1, "Defence"], [5, "Prayer"]] },
+    { id: 3, keyType: "item", valueType: "int", defaultValue: 0, entries: [] },
+  ],
+  structs: [
+    { id: 10, params: { 1: "Regular", 2: 7 } },
+    { id: 11, params: { 2: 9 } },
+    { id: 12, params: {} },
+  ],
+  params: [
+    { id: 1, type: "string", members: false, defaultValue: null },
+    { id: 2, type: "int", members: true, defaultValue: 0 },
+    { id: 3, type: "item", members: true, defaultValue: -1 },
+  ],
+};

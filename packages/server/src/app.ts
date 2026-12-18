@@ -1,4 +1,4 @@
-import { Hono, type MiddlewareHandler } from "hono";
+import { Hono, type Context, type Handler, type MiddlewareHandler } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
 import { cors } from "hono/cors";
 import { etag, RETAINED_304_HEADERS } from "hono/etag";
@@ -6,6 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { getEntity, getMeta, getRelations, listEntities, type ListOptions } from "./db.js";
 import { buildOpenApi, DOCS_HTML } from "./openapi.js";
 import { rateLimit } from "./security.js";
+import { getEnum, getParam, getStruct, listEnums, listParams, listStructs, type Page, type Paging } from "./tables-db.js";
 import { BASE_KIND, COLLECTIONS, DEFAULT_LIMIT, KINDS, MAX_LIMIT, type EntityKind, type EntityType } from "./model.js";
 
 type Query = Record<string, string | undefined>;
@@ -23,15 +24,23 @@ function parseKinds(type: EntityType, value: string | undefined): EntityKind[] |
   return kinds.every((kind) => KINDS[type].includes(kind)) ? kinds : undefined;
 }
 
-function parseListOptions(type: EntityType, query: Query): ListOptions | string {
+function parsePaging(query: Query): Paging | string {
   const limit = parseInteger(query.limit, DEFAULT_LIMIT, 1, MAX_LIMIT);
   if (limit === undefined) return `limit must be an integer from 1 to ${MAX_LIMIT}`;
   const offset = parseInteger(query.offset, 0, 0, Number.MAX_SAFE_INTEGER);
   if (offset === undefined) return "offset must be a non-negative integer";
+  return { limit, offset };
+}
+
+function parseListOptions(type: EntityType, query: Query): ListOptions | string {
+  const paging = parsePaging(query);
+  if (typeof paging === "string") return paging;
   const kinds = parseKinds(type, query.kind);
   if (kinds === undefined) return `kind must be "all" or a comma-separated list of: ${KINDS[type].join(", ")}`;
-  return { name: query.name, contains: query.q, kinds, limit, offset };
+  return { name: query.name, contains: query.q, kinds, ...paging };
 }
+
+const pageBody = <T>({ rows, total }: Page<T>, { limit, offset }: Paging) => ({ data: rows, total, limit, offset });
 
 export interface AppOptions {
   /** Requests to data routes must send one of these as a bearer token. */
@@ -85,29 +94,76 @@ export function createApp(getDb: () => DatabaseSync | undefined = () => undefine
     await next();
   });
 
-    // `private` when keyed, so a shared cache cannot hand one key holder's response to someone without a key.
+  // `private` when keyed, so a shared cache cannot hand one key holder's response to someone without a key.
   const cacheControl = `${apiKeys.length > 0 ? "private" : "public"}, max-age=${CACHE_SECONDS}`;
   const cacheable: MiddlewareHandler = async (c, next) => {
     await next();
     if (c.res.status === 200) c.header("Cache-Control", cacheControl);
   };
 
+  const cached = (path: string, handler: Handler) => app.get(path, etag({ retainedHeaders: KEPT_ON_304 }), cacheable, handler);
+  const idOf = (c: Context) => {
+    const id = Number(c.req.param("id"));
+    return Number.isInteger(id) && id >= 0 ? id : undefined;
+  };
+  const badId = (c: Context) => c.json({ error: "id must be a non-negative integer" }, 400);
+
   for (const [collection, type] of Object.entries(COLLECTIONS)) {
-    app.get(`/${collection}`, etag({ retainedHeaders: KEPT_ON_304 }), cacheable, (c) => {
+    cached(`/${collection}`, (c) => {
       const options = parseListOptions(type, c.req.query());
       if (typeof options === "string") return c.json({ error: options }, 400);
       const { rows, total } = listEntities(getDb()!, type, options);
       return c.json({ data: rows, total, limit: options.limit, offset: options.offset });
     });
 
-    app.get(`/${collection}/:id`, etag({ retainedHeaders: KEPT_ON_304 }), cacheable, (c) => {
-      const id = Number(c.req.param("id"));
-      if (!Number.isInteger(id) || id < 0) return c.json({ error: "id must be a non-negative integer" }, 400);
+    cached(`/${collection}/:id`, (c) => {
+      const id = idOf(c);
+      if (id === undefined) return badId(c);
       const entity = getEntity(getDb()!, type, id);
       if (!entity) return c.json({ error: `No ${type} with id ${id}` }, 404);
       return c.json({ ...entity, relations: getRelations(getDb()!, type, id) });
     });
   }
+
+  cached("/enums", (c) => {
+    const paging = parsePaging(c.req.query());
+    if (typeof paging === "string") return c.json({ error: paging }, 400);
+    const { keyType, valueType } = c.req.query();
+    return c.json(pageBody(listEnums(getDb()!, { keyType, valueType, ...paging }), paging));
+  });
+  cached("/enums/:id", (c) => {
+    const id = idOf(c);
+    if (id === undefined) return badId(c);
+    const found = getEnum(getDb()!, id);
+    return found ? c.json(found) : c.json({ error: `No enum with id ${id}` }, 404);
+  });
+
+  cached("/structs", (c) => {
+    const query = c.req.query();
+    const paging = parsePaging(query);
+    if (typeof paging === "string") return c.json({ error: paging }, 400);
+    const param = parseInteger(query.param, -1, 0, Number.MAX_SAFE_INTEGER);
+    if (param === undefined) return c.json({ error: "param must be a non-negative integer" }, 400);
+    return c.json(pageBody(listStructs(getDb()!, { ...(query.param !== undefined ? { param } : {}), ...paging }), paging));
+  });
+  cached("/structs/:id", (c) => {
+    const id = idOf(c);
+    if (id === undefined) return badId(c);
+    const found = getStruct(getDb()!, id);
+    return found ? c.json(found) : c.json({ error: `No struct with id ${id}` }, 404);
+  });
+
+  cached("/params", (c) => {
+    const paging = parsePaging(c.req.query());
+    if (typeof paging === "string") return c.json({ error: paging }, 400);
+    return c.json(pageBody(listParams(getDb()!, { type: c.req.query("type"), ...paging }), paging));
+  });
+  cached("/params/:id", (c) => {
+    const id = idOf(c);
+    if (id === undefined) return badId(c);
+    const found = getParam(getDb()!, id);
+    return found ? c.json(found) : c.json({ error: `No param with id ${id}` }, 404);
+  });
 
   return app;
 }
