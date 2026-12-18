@@ -37,7 +37,7 @@ On first start the server downloads the latest complete cache (about 215 MB) and
 
 Interactive docs are at `/docs` and the OpenAPI 3.1 spec at `/openapi.json`. The docs page loads its UI script from jsDelivr (version-pinned and integrity-checked), so it needs internet access in the browser; the spec does not.
 
-Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /enums`, `/structs`, `/params`, `/sprites`, `/dbtables`, `/dbrows` and their `/:id`, `GET /sprites/:id/:frame.png`, `GET /items/:id/icon.png`, `GET /revision`, `GET /health`, `GET /docs`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md); enums, structs, params and sprites in [docs/game-tables.md](docs/game-tables.md).
+Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /enums`, `/structs`, `/params`, `/sprites`, `/dbtables`, `/dbrows`, `/quests`, `/spells`, `/prayers`, `/skills`, `/slayer/{masters,tasks,unlocks}` and their `/:id`, `GET /sprites/:id/:frame.png`, `GET /items/:id/icon.png`, `GET /revision`, `GET /health`, `GET /docs`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md); enums, structs, params and sprites in [docs/game-tables.md](docs/game-tables.md); quests, spells, prayers, skills and slayer in [docs/guides.md](docs/guides.md).
 
 Data responses carry an `ETag` and `Cache-Control: max-age=300` (`public`, or `private` when an API key is set), so browsers and CDNs can reuse them and revalidate with `If-None-Match` for an empty `304`. This saves bandwidth; the server still runs the query to compute the tag.
 
@@ -111,7 +111,7 @@ Layout:
 2. Typed TypeScript client and React hooks, generated from the OpenAPI spec (built, not yet published to npm)
 3. Game tables (enums, structs, params) and UI sprites (built)
 4. Item icons, served from the renderer's output (built)
-5. Quests, spells, prayers, skills and slayer data (the raw database tables are served; friendly endpoints are not built yet)
+5. Quests, spells, prayers, skills and slayer data (built)
 6. Map terrain and object placements
 
 Out of scope for now: NPC drop tables, max hits, immunities and spawn locations. These are not in the game cache.

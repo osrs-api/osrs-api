@@ -23,6 +23,18 @@ describe.skipIf(!cacheDir)("a real game cache (set OSRS_CACHE_DIR to run)", () =
     decoded = await decodeCache(cacheDir!);
   }, 120_000);
 
+  const guide = (collection: string, name: string) => decoded.tables.guides.find((g) => g.collection === collection && g.name === name)?.data;
+
+  it("builds friendly views that match the game", () => {
+    expect(guide("quests", "Animal Magnetism")).toMatchObject({ difficulty: "Intermediate", startLocation: "Draynor Village" });
+    expect((guide("quests", "Animal Magnetism") as { xpRewards: unknown[] }).xpRewards).toContainEqual({ stat: { id: 12, name: "Crafting" }, xp: 1000 });
+    expect(guide("spells", "Ice Barrage")).toMatchObject({ spellbook: "ancient", level: 94 });
+    expect(guide("prayers", "Piety")).toMatchObject({ book: "standard", level: 70 });
+    const masters = decoded.tables.guides.filter((g) => g.collection === "slayer/masters").map((g) => g.name);
+    expect(masters).toEqual(expect.arrayContaining(["Turael", "Duradel", "Krystilia"]));
+    expect((guide("skills", "Woodcutting") as { unlocks: unknown[] }).unlocks.length).toBeGreaterThan(0);
+  });
+
   it("only links entities that exist", () => {
     const ids = new Set(decoded.entities.map((e) => `${e.type}:${e.id}`));
     const dangling = decoded.relations.filter((r) => !ids.has(`${r.type}:${r.from}`) || !ids.has(`${r.type}:${r.to}`));

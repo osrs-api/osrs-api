@@ -6,9 +6,10 @@ import { readFile } from "node:fs/promises";
 import type { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { getEntity, getMeta, getRelations, listEntities, type ListOptions } from "./db.js";
+import { GUIDE_COLLECTIONS, type GuideCollection } from "./guides.js";
 import { buildOpenApi, DOCS_HTML } from "./openapi.js";
 import { rateLimit } from "./security.js";
-import { getDbRow, getDbTable, getEnum, getParam, getSprite, getSpriteFrame, getStruct, listDbRows, listDbTables, listEnums, listParams, listSprites, listStructs, type Page, type Paging } from "./tables-db.js";
+import { getDbRow, getDbTable, getEnum, getGuide, getParam, getSprite, getSpriteFrame, getStruct, listDbRows, listDbTables, listEnums, listGuides, listParams, listSprites, listStructs, type Page, type Paging } from "./tables-db.js";
 import { BASE_KIND, COLLECTIONS, DEFAULT_LIMIT, KINDS, MAX_LIMIT, type EntityKind, type EntityType } from "./model.js";
 
 type Query = Record<string, string | undefined>;
@@ -138,6 +139,23 @@ export function createApp(getDb: () => DatabaseSync | undefined = () => undefine
     });
     return png ? c.body(png, 200, { "Content-Type": "image/png" }) : c.json({ error: `No icon for item ${id}` }, 404);
   });
+
+  const groupFilter: Partial<Record<GuideCollection, string>> = { quests: "type", spells: "spellbook", prayers: "book" };
+  for (const collection of GUIDE_COLLECTIONS) {
+    cached(`/${collection}`, (c) => {
+      const query = c.req.query();
+      const paging = parsePaging(query);
+      if (typeof paging === "string") return c.json({ error: paging }, 400);
+      const group = groupFilter[collection];
+      return c.json(pageBody(listGuides(getDb()!, collection, { name: query.name, contains: query.q, group: group && query[group], ...paging }), paging));
+    });
+    cached(`/${collection}/:id`, (c) => {
+      const id = idOf(c);
+      if (id === undefined) return badId(c);
+      const found = getGuide(getDb()!, collection, id);
+      return found ? c.json(found) : c.json({ error: `Nothing with id ${id} in ${collection}` }, 404);
+    });
+  }
 
   cached("/enums", (c) => {
     const paging = parsePaging(c.req.query());

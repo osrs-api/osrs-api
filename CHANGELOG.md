@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-18
+### Added
+- Quests, spells, prayers, skills with their level unlocks, and slayer masters, tasks and unlocks, with client methods and React hooks. The database is rebuilt on first start.
+
 ## [0.12.0] - 2026-12-18
 ### Added
 - The game's database tables are served at `/dbtables` and `/dbrows`, with client methods and React hooks. The database is rebuilt on first start after upgrading.

@@ -90,6 +90,12 @@ export const fixtureObjects: Obj[] = [
 ];
 
 export const fixtureTables: GameTables = {
+  guides: [
+    { collection: "quests", id: 100, name: "Cook's Assistant", group: "quest", data: { id: 100, name: "Cook's Assistant", type: "quest" } },
+    { collection: "spells", id: 3273, name: "Wind Strike", group: "standard", data: { id: 3273, name: "Wind Strike", spellbook: "standard" } },
+    { collection: "skills", id: 0, name: "Attack", group: null, data: { id: 0, name: "Attack", spriteId: 197, unlocks: [{ level: 1 }] } },
+    { collection: "slayer/masters", id: 1, name: "Turael", group: null, data: { id: 1, name: "Turael", assignments: [] } },
+  ],
   dbtables: [
     { id: 0, name: "quest", rowCount: 2, columns: [{ index: 0, name: "displayname", types: ["string"], values: [] }] },
     { id: 5, name: "slayer_task", rowCount: 1, columns: [] },
