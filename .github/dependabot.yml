@@ -1,0 +1,33 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ["/", "/packages/*"]
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    # openapi-typescript needs TypeScript 5, so the client cannot follow a major bump.
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+    commit-message:
+      prefix: "chore(deps)"
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(ci)"
+  - package-ecosystem: docker
+    directories: ["/", "/services/icon-renderer"]
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(docker)"
+  - package-ecosystem: gradle
+    directory: "/services/icon-renderer"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
