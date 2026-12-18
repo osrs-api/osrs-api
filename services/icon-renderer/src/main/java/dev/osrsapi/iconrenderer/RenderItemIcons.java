@@ -4,6 +4,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Queue;
@@ -49,8 +50,10 @@ public final class RenderItemIcons
 			? Arrays.stream(args[2].split(",")).map(String::trim).map(Integer::valueOf).collect(Collectors.toSet())
 			: Set.of();
 
+		// Resolved once: the "current" link can move to a newer cache while we render.
+		File cacheDir = new File(args[0]).getCanonicalFile();
 		long start = System.currentTimeMillis();
-		try (Store store = new Store(new File(args[0])))
+		try (Store store = new Store(cacheDir))
 		{
 			store.load();
 
@@ -126,6 +129,11 @@ public final class RenderItemIcons
 			if (rendered.get() == 0)
 			{
 				System.exit(1);
+			}
+			if (onlyIds.isEmpty())
+			{
+				// The server compares this with its loaded cache to warn about outdated icons.
+				Files.writeString(new File(outDir, ".cache-id").toPath(), cacheDir.getName());
 			}
 		}
 	}

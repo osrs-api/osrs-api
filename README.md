@@ -58,7 +58,7 @@ docker compose --profile icons run --rm icons
 
 It reads the cache from the shared `/data` volume and writes 36x32 PNGs to `/data/images/items`. About 32,000 icons take two to three minutes and 1.3 GB of memory at the default `-Xmx1g`. The cache directory must be mounted writable (RuneLite opens the files read-write, but does not modify them).
 
-The server serves them at `GET /items/:id/icon.png`. The renderer does not run by itself: run it again after a game update, or new items have no icon and changed ones keep the old picture.
+The server serves them at `GET /items/:id/icon.png`. The renderer does not run by itself: run it again after a game update, or new items have no icon and changed ones keep the old picture. Until you do, the server logs a warning after each update check.
 
 ## Using it from TypeScript
 

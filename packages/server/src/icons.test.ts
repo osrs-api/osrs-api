@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { createDatabase, populate } from "./db.js";
+import { staleIconsWarning } from "./icons.js";
 
 const db = createDatabase(":memory:");
 populate(db, [], [], { cacheId: "1" });
@@ -34,5 +35,18 @@ describe("item icons", () => {
 
   it("needs the API key like other data", async () => {
     expect((await createApp(() => db, { iconDir, apiKeys: ["k"] }).request("/items/4151/icon.png")).status).toBe(401);
+  });
+});
+
+describe("outdated icon warning", () => {
+  it("is silent when the renderer has never been used", async () => {
+    expect(await staleIconsWarning(join(iconDir, "missing"), "2")).toBeUndefined();
+  });
+
+  it("warns until the recorded cache matches the loaded one", async () => {
+    expect(await staleIconsWarning(iconDir, "2")).toContain("no record");
+    await writeFile(join(iconDir, ".cache-id"), "1");
+    expect(await staleIconsWarning(iconDir, "2")).toContain("are from cache 1, but cache 2 is loaded");
+    expect(await staleIconsWarning(iconDir, "1")).toBeUndefined();
   });
 });
