@@ -35,6 +35,28 @@ describe("requests", () => {
     expect(requests.map((r) => new URL(r.url).pathname)).toEqual(["/items/4151", "/npcs/8061", "/objects/2"]);
   });
 
+  it("reaches the enum, struct, param and sprite routes with their own filters", async () => {
+    const { api, requests } = apiWith(() => json({ id: 1 }));
+    await api.enums.get(55);
+    await api.structs.get(10);
+    await api.params.get(2);
+    await api.sprites.get(299);
+    await api.enums.list({ keyType: "int", valueType: "item" });
+    await api.structs.list({ param: 506 });
+    await api.params.list({ type: "string" });
+    await api.sprites.list({ q: "cross" });
+    expect(requests.map((r) => new URL(r.url).pathname + new URL(r.url).search)).toEqual([
+      "/enums/55",
+      "/structs/10",
+      "/params/2",
+      "/sprites/299",
+      "/enums?keyType=int&valueType=item",
+      "/structs?param=506",
+      "/params?type=string",
+      "/sprites?q=cross",
+    ]);
+  });
+
   it("sends the API key as a bearer token only when one is set", async () => {
     const keyed = apiWith(() => json({}), { apiKey: "secret" });
     await keyed.api.revision();
@@ -53,6 +75,36 @@ describe("requests", () => {
     const pending = api.items.get(1, { signal: controller.signal });
     controller.abort();
     await expect(pending).rejects.toThrow();
+  });
+});
+
+describe("sprite images", () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+
+  it("fetches a frame as a Blob, from frame 0 unless told otherwise", async () => {
+    const { api, requests } = apiWith(() => new Response(png, { headers: { "Content-Type": "image/png" } }));
+    const blob = await api.sprites.png(9, 2);
+    expect(blob.type).toBe("image/png");
+    expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual([...png]);
+    await api.sprites.png(9);
+    expect(requests.map((r) => new URL(r.url).pathname)).toEqual(["/sprites/9/2.png", "/sprites/9/0.png"]);
+  });
+
+  it("sends the API key with the image request", async () => {
+    const { api, requests } = apiWith(() => new Response(png), { apiKey: "secret" });
+    await api.sprites.png(1);
+    expect(requests[0]!.headers.get("Authorization")).toBe("Bearer secret");
+  });
+
+  it("throws OsrsApiError, not a broken Blob, for a missing frame", async () => {
+    const { api } = apiWith(() => json({ error: "No frame 5 of sprite 1" }, 404));
+    await expect(api.sprites.png(1, 5)).rejects.toMatchObject({ name: "OsrsApiError", status: 404, message: "No frame 5 of sprite 1" });
+  });
+
+  it("builds an image URL without doubling the slash from the base URL", () => {
+    const { api } = apiWith(() => json({}));
+    expect(api.sprites.pngUrl(299, 3)).toBe("https://api.example.test/sprites/299/3.png");
+    expect(api.sprites.pngUrl(299)).toBe("https://api.example.test/sprites/299/0.png");
   });
 });
 

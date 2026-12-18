@@ -53,6 +53,102 @@ const FIELDS: Record<EntityType, Record<string, Schema>> = {
   },
 };
 
+const value: Schema = { type: ["string", "number"], description: "A number or a string; 64-bit values are strings." };
+const typeSchema = (description: string): Schema => ({ type: "string", description });
+const TYPE_NOTE =
+  "A script type such as `int`, `string`, `item`, `npc`, `obj`, `enum`, `struct`, `sprite` or `stat`. Values of a type that names another kind of thing (`item`, `npc`, `obj`, `enum`, `struct`, `sprite`) are that thing's id; a few types the decoder has no name for appear as `unknown_<code>`.";
+
+interface TableCollection {
+  path: string;
+  tag: string;
+  schema: string;
+  noun: string;
+  summary: Schema;
+  detail?: Schema;
+  filters: Schema[];
+  detailDescription: string;
+}
+
+const pagingParameters: Schema[] = [
+  { name: "limit", in: "query", schema: { ...integer, minimum: 1, maximum: MAX_LIMIT, default: DEFAULT_LIMIT } },
+  { name: "offset", in: "query", schema: { ...integer, minimum: 0, default: 0 } },
+];
+
+const TABLES: TableCollection[] = [
+  {
+    path: "enums",
+    tag: "Enums",
+    schema: "Enum",
+    noun: "enum",
+    detailDescription: "Maps keys to values. Lists of things in the game, such as every skill or every slayer master, are enums.",
+    filters: [
+      { name: "keyType", in: "query", description: "Only enums with this key type.", schema: { type: "string" } },
+      { name: "valueType", in: "query", description: "Only enums with this value type.", schema: { type: "string" } },
+    ],
+    summary: {
+      id: integer,
+      keyType: typeSchema(TYPE_NOTE),
+      valueType: typeSchema("Same names as `keyType`."),
+      size: { ...integer, description: "Number of entries." },
+    },
+    detail: {
+      defaultValue: { ...value, description: "What a lookup of a missing key gives." },
+      entries: {
+        type: "array",
+        description: "Ordered by key.",
+        items: { type: "object", required: ["key", "value"], properties: { key: integer, value } },
+      },
+    },
+  },
+  {
+    path: "structs",
+    tag: "Structs",
+    schema: "Struct",
+    noun: "struct",
+    detailDescription: "A bag of param values, used by interfaces, quests, music tracks and more. `type` comes from the param's definition.",
+    filters: [{ name: "param", in: "query", description: "Only structs that set this param id.", schema: { ...integer, minimum: 0 } }],
+    summary: { id: integer, paramCount: integer },
+    detail: {
+      params: {
+        type: "array",
+        items: { type: "object", required: ["id", "type", "value"], properties: { id: integer, type: typeSchema(TYPE_NOTE), value } },
+      },
+    },
+  },
+  {
+    path: "params",
+    tag: "Params",
+    schema: "Param",
+    noun: "param",
+    detailDescription: "The definition of a param: its type and default. Items, NPCs, objects and structs carry values for params by id.",
+    filters: [{ name: "type", in: "query", description: "Only params of this type.", schema: { type: "string" } }],
+    summary: {
+      id: integer,
+      type: typeSchema(TYPE_NOTE),
+      members: { type: "boolean", description: "Whether the param applies to members content." },
+      defaultValue: { type: ["string", "number", "null"], description: "Used where an entity sets no value." },
+    },
+  },
+  {
+    path: "sprites",
+    tag: "Sprites",
+    schema: "Sprite",
+    noun: "sprite",
+    detailDescription: "The size and frame count of a sprite. Fetch the image with `/sprites/{id}/{frame}.png`.",
+    filters: [
+      { name: "name", in: "query", description: "Exact name, case-insensitive.", schema: { type: "string" } },
+      { name: "q", in: "query", description: "Substring of the name, case-insensitive.", schema: { type: "string" } },
+    ],
+    summary: {
+      id: integer,
+      name: { ...nullableString, description: "The cache's name for it, such as `stats_icon,0`; the number is the sprite's position in a numbered series." },
+      width: { ...integer, description: "Pixels. Every frame of a sprite has this size." },
+      height: { ...integer, description: "Pixels." },
+      frames: { ...integer, description: "Number of frames, numbered from 0." },
+    },
+  },
+];
+
 const SCHEMA_NAME: Record<EntityType, string> = { item: "Item", npc: "Npc", object: "Object" };
 const TAG: Record<EntityType, string> = { item: "Items", npc: "NPCs", object: "Objects" };
 
@@ -62,6 +158,7 @@ const jsonResponse = (description: string, schema: Schema): Schema => ({
   content: { "application/json": { schema } },
 });
 const errorResponse = (description: string): Schema => jsonResponse(description, ref("Error"));
+const notModified: Schema = { description: "Unchanged since the request's `If-None-Match` ETag; no body" };
 
 function entitySchema(type: EntityType): Schema {
   const properties = {
@@ -113,6 +210,27 @@ function listParameters(type: EntityType): Schema[] {
   ];
 }
 
+const required = (properties: Schema): Schema => ({ type: "object", required: Object.keys(properties), properties });
+
+function tableSchemas(table: TableCollection): Record<string, Schema> {
+  // Without extra detail fields the summary is the whole thing, so it keeps the plain name.
+  const summaryName = table.detail ? `${table.schema}Summary` : table.schema;
+  return {
+    [summaryName]: required(table.summary),
+    ...(table.detail ? { [table.schema]: required({ ...table.summary, ...table.detail }) } : {}),
+    [`${table.schema}List`]: {
+      type: "object",
+      required: ["data", "total", "limit", "offset"],
+      properties: {
+        data: { type: "array", items: ref(summaryName) },
+        total: { ...integer, description: "Matches across all pages." },
+        limit: integer,
+        offset: integer,
+      },
+    },
+  };
+}
+
 export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): Schema {
   const extraErrors: Record<string, Schema> = {
     ...(apiKeyRequired ? { "401": errorResponse("Missing or invalid API key") } : {}),
@@ -151,7 +269,7 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
         parameters: listParameters(type),
         responses: {
           "200": jsonResponse("A page of results, ordered by id", ref(listName(type))),
-          "304": { description: "Unchanged since the request's `If-None-Match` ETag; no body" },
+          "304": notModified,
           "400": errorResponse("Invalid query parameter"),
           "503": unavailable,
           ...extraErrors,
@@ -165,7 +283,7 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
         parameters: [{ name: "id", in: "path", required: true, schema: { ...integer, minimum: 0 } }],
         responses: {
           "200": jsonResponse(`The ${name.toLowerCase()} and its relations`, ref(detailName(type))),
-          "304": { description: "Unchanged since the request's `If-None-Match` ETag; no body" },
+          "304": notModified,
           "400": errorResponse("Invalid id"),
           "404": errorResponse("No such id"),
           "503": unavailable,
@@ -174,6 +292,59 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
       },
     };
   }
+
+  for (const table of TABLES) {
+    paths[`/${table.path}`] = {
+      get: {
+        tags: [table.tag],
+        summary: `List ${table.path}`,
+        parameters: [...table.filters, ...pagingParameters],
+        responses: {
+          "200": jsonResponse("A page of results, ordered by id", ref(`${table.schema}List`)),
+          "304": notModified,
+          "400": errorResponse("Invalid query parameter"),
+          "503": unavailable,
+          ...extraErrors,
+        },
+      },
+    };
+    paths[`/${table.path}/{id}`] = {
+      get: {
+        tags: [table.tag],
+        summary: `Get one ${table.noun} by id`,
+        description: table.detailDescription,
+        parameters: [{ name: "id", in: "path", required: true, schema: { ...integer, minimum: 0 } }],
+        responses: {
+          "200": jsonResponse(`The ${table.noun}`, ref(table.schema)),
+          "304": notModified,
+          "400": errorResponse("Invalid id"),
+          "404": errorResponse("No such id"),
+          "503": unavailable,
+          ...extraErrors,
+        },
+      },
+    };
+  }
+
+  paths["/sprites/{id}/{frame}.png"] = {
+    get: {
+      tags: ["Sprites"],
+      summary: "Get one frame of a sprite as a PNG",
+      description: "The full canvas, with transparent padding. Black pixels in the game's sprites are transparent. The image carries the same `ETag` and cache headers as the data routes, so a page can use this URL as an `<img>` source only when no API key is set.",
+      parameters: [
+        { name: "id", in: "path", required: true, schema: { ...integer, minimum: 0 } },
+        { name: "frame", in: "path", required: true, schema: { ...integer, minimum: 0 } },
+      ],
+      responses: {
+        "200": { description: "A PNG image", content: { "image/png": { schema: { type: "string", format: "binary" } } } },
+        "304": notModified,
+        "400": errorResponse("Invalid id"),
+        "404": errorResponse("No such sprite or frame"),
+        "503": unavailable,
+        ...extraErrors,
+      },
+    },
+  };
 
   return {
     openapi: "3.1.0",
@@ -184,7 +355,7 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
         "Old School RuneScape static data decoded from the game cache. Noted items, placeholders and transforming NPCs/objects are separate entities linked by `relations`; see docs/variants.md in the repository. Data responses carry an `ETag` and may be cached for 5 minutes.",
       license: { name: "MIT", identifier: "MIT" },
     },
-    tags: [{ name: "Items" }, { name: "NPCs" }, { name: "Objects" }, { name: "Meta" }],
+    tags: [{ name: "Items" }, { name: "NPCs" }, { name: "Objects" }, ...TABLES.map(({ tag }) => ({ name: tag })), { name: "Meta" }],
     ...(apiKeyRequired ? { security: [{ apiKey: [] }] } : {}),
     paths,
     components: {
@@ -208,6 +379,7 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
           },
         },
         Revision: { type: "object", additionalProperties: { type: "string" } },
+        ...Object.assign({}, ...TABLES.map(tableSchemas)),
         ...Object.fromEntries(
           (Object.keys(FIELDS) as EntityType[]).flatMap((type) => [
             [SCHEMA_NAME[type], entitySchema(type)],

@@ -3,7 +3,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createOsrsApi, OsrsApiError } from "@osrs-api/client";
 import { describe, expect, it } from "vitest";
-import { OsrsApiProvider, useItem, useItems, useNpc, useObject, useRevision } from "./index.js";
+import { OsrsApiProvider, useEnum, useEnums, useItem, useItems, useNpc, useObject, useParamDefinition, useParamDefinitions, useRevision, useSprite, useSprites, useStruct, useStructs } from "./index.js";
 
 function setup(respond: (url: URL) => Response | Promise<Response> = () => Response.json({})) {
   const urls: string[] = [];
@@ -71,6 +71,32 @@ describe("detail hooks", () => {
     const { wrapper, urls } = setup(() => Response.json(whip));
     const { result } = renderHook(() => useItem(4151, { enabled: false }), { wrapper });
     expect(result.current.fetchStatus).toBe("idle");
+    expect(urls).toEqual([]);
+  });
+});
+
+describe("table hooks", () => {
+  it("fetch an enum, struct, param definition and sprite by id", async () => {
+    const { wrapper, urls } = setup(() => Response.json({ id: 1 }));
+    const { result } = renderHook(() => [useEnum(55), useStruct(10), useParamDefinition(2), useSprite(299)] as const, { wrapper });
+    await waitFor(() => expect(result.current.every((query) => query.isSuccess)).toBe(true));
+    expect([...urls].sort()).toEqual(["/enums/55", "/params/2", "/sprites/299", "/structs/10"]);
+  });
+
+  it("pass each collection's own filters to its list route", async () => {
+    const { wrapper, urls } = setup(() => Response.json({ data: [], total: 0, limit: 50, offset: 0 }));
+    const { result } = renderHook(
+      () => [useEnums({ keyType: "int" }), useStructs({ param: 506 }), useParamDefinitions({ type: "string" }), useSprites({ q: "cross" })] as const,
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.every((query) => query.isSuccess)).toBe(true));
+    expect([...urls].sort()).toEqual(["/enums?keyType=int", "/params?type=string", "/sprites?q=cross", "/structs?param=506"]);
+  });
+
+  it("wait while an id is unknown", () => {
+    const { wrapper, urls } = setup();
+    const { result } = renderHook(() => [useEnum(undefined), useSprite(undefined)] as const, { wrapper });
+    expect(result.current.map((query) => query.fetchStatus)).toEqual(["idle", "idle"]);
     expect(urls).toEqual([]);
   });
 });

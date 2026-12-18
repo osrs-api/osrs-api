@@ -23,6 +23,8 @@ try {
 ```
 
 - `api.items`, `api.npcs` and `api.objects` each have `list(filters?)` and `get(id)`. Filters are `name`, `q`, `kind`, `limit` and `offset`.
+- `api.enums`, `api.structs`, `api.params` and `api.sprites` have the same `list` and `get`, each with its own filters (`keyType` and `valueType`, `param`, `type`, `name` and `q`). See the [game tables guide](https://github.com/osrs-api/osrs-api/blob/main/docs/game-tables.md).
+- Sprite images: `api.sprites.png(id, frame?)` gives a `Blob` and works with an API key. `api.sprites.pngUrl(id, frame?)` gives a URL for an `<img>` tag, which only works when the server has no API key.
 - `api.revision()` reports which game cache the data came from and how the last update went.
 - Every method takes `{ signal }` as its last argument for cancellation.
 - Pass `apiKey` when the server sets `API_KEY`. Any non-2xx answer throws `OsrsApiError` with `status` and the server's message.

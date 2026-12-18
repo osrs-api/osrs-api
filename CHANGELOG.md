@@ -4,6 +4,27 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-18
+### Added
+- `@osrs-api/client` has `enums`, `structs`, `params` and `sprites`, with `sprites.png()` for the image as a `Blob` and `sprites.pngUrl()` for an `<img>` tag. `@osrs-api/react` has matching hooks (`useEnum`, `useStruct`, `useParamDefinition`, `useSprite` and their list forms).
+
+### Changed
+- The OpenAPI spec names the param and sprite schemas `Param` and `Sprite`.
+
+## [0.8.0] - 2026-12-18
+### Added
+- Interface sprites are decoded from the cache and served at `/sprites` and `/sprites/:id`, with every frame as a PNG at `/sprites/:id/:frame.png`. Sprites can be found by `name` or `q`.
+
+### Changed
+- The cache decoder's JavaScript heap is capped at 450 MB, which cuts its peak memory by a quarter. Even so, decoding sprites raises the container memory a fresh download needs: 832 MB worked in testing and 800 MB did not, where 768 MB worked before. A decode that hits the cap now fails with a message that says so.
+
+## [0.7.0] - 2026-12-18
+### Added
+- Enums, structs and params are decoded from the cache and served at `/enums`, `/structs` and `/params`, with filters by type, and `/structs?param=` to find the structs that set a param. See `docs/game-tables.md`.
+
+### Changed
+- The database schema is now version 2, so an existing database is rebuilt from the kept cache on the next start. Decoding peaks at about 830 MB.
+
 ## [0.6.1] - 2026-12-18
 ### Added
 - A security policy that points to GitHub's private vulnerability reporting, and weekly Dependabot updates for npm, GitHub Actions, Docker and Gradle.

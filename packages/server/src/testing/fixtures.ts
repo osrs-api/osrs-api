@@ -1,4 +1,6 @@
 import type { Item, NPC, Obj } from "@abextm/cache2/node";
+import { encodePng } from "../png.js";
+import type { GameTables } from "../tables.js";
 
 type Fields = { id: number } & Record<string, unknown>;
 
@@ -86,3 +88,26 @@ export const fixtureObjects: Obj[] = [
   object({ id: 1, name: "null", varp: 3, multiChildren: [2] }),
   object({ id: 2, name: "Open door" }),
 ];
+
+export const fixtureTables: GameTables = {
+  enums: [
+    { id: 1, keyType: "int", valueType: "item", defaultValue: -1, entries: [[0, 4151], [1, 995]] },
+    { id: 2, keyType: "int", valueType: "string", defaultValue: "", entries: [[0, "Attack"], [1, "Defence"], [5, "Prayer"]] },
+    { id: 3, keyType: "item", valueType: "int", defaultValue: 0, entries: [] },
+  ],
+  structs: [
+    { id: 10, params: { 1: "Regular", 2: 7 } },
+    { id: 11, params: { 2: 9 } },
+    { id: 12, params: {} },
+  ],
+  params: [
+    { id: 1, type: "string", members: false, defaultValue: null },
+    { id: 2, type: "int", members: true, defaultValue: 0 },
+    { id: 3, type: "item", members: true, defaultValue: -1 },
+  ],
+  sprites: [
+    { id: 0, name: "stats_icon,0", width: 2, height: 2, frames: [encodePng(2, 2, new Uint8Array([255, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0, 255]))] },
+    { id: 1, name: "map_dot,0", width: 1, height: 1, frames: [encodePng(1, 1, new Uint8Array([9, 9, 9, 255])), encodePng(1, 1, new Uint8Array([0, 0, 0, 0]))] },
+    { id: 2, name: null, width: 1, height: 1, frames: [encodePng(1, 1, new Uint8Array([1, 2, 3, 255]))] },
+  ],
+};

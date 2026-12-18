@@ -2,9 +2,11 @@ import { closeSync, fsyncSync, openSync, renameSync, rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import type { Revision } from "./openrs2.js";
 import type { Condition, Entity, EntityKind, EntityType, Relation, RelationType } from "./model.js";
+import { EMPTY_TABLES, type GameTables } from "./tables.js";
+import { escapeLike, insertTables, TABLES_SCHEMA } from "./tables-db.js";
 
 /** Bump when the tables or the decoded fields change, so existing databases are rebuilt on the next start. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 const SCHEMA = `
   CREATE TABLE entities (
@@ -26,6 +28,7 @@ const SCHEMA = `
   );
   CREATE INDEX relations_from ON relations (type, from_id);
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+  ${TABLES_SCHEMA}
 `;
 
 export interface EntityRecord {
@@ -61,7 +64,7 @@ export function openReadOnly(path: string): DatabaseSync {
   return new DatabaseSync(path, { readOnly: true });
 }
 
-export function populate(db: DatabaseSync, entities: Entity[], relations: Relation[], meta: Record<string, string>): void {
+export function populate(db: DatabaseSync, entities: Entity[], relations: Relation[], meta: Record<string, string>, tables: GameTables = EMPTY_TABLES): void {
   const insertEntity = db.prepare("INSERT INTO entities (type, id, name, kind, data) VALUES (?, ?, ?, ?, ?)");
   const insertRelation = db.prepare(
     "INSERT INTO relations (type, from_id, relation, to_id, condition) VALUES (?, ?, ?, ?, ?)",
@@ -73,6 +76,7 @@ export function populate(db: DatabaseSync, entities: Entity[], relations: Relati
     for (const r of relations) {
       insertRelation.run(r.type, r.from, r.relation, r.to, r.condition ? JSON.stringify(r.condition) : null);
     }
+    insertTables(db, tables);
     for (const [key, value] of Object.entries({ ...meta, schema: String(SCHEMA_VERSION) })) insertMeta.run(key, value);
     db.exec("COMMIT");
   } catch (error) {
@@ -82,13 +86,13 @@ export function populate(db: DatabaseSync, entities: Entity[], relations: Relati
 }
 
 /** Builds the file beside its destination, flushes it, and renames it into place, so a crash leaves the old file or the whole new one. */
-export function writeDatabase(path: string, entities: Entity[], relations: Relation[], meta: Record<string, string>): void {
+export function writeDatabase(path: string, entities: Entity[], relations: Relation[], meta: Record<string, string>, tables: GameTables = EMPTY_TABLES): void {
   const temporary = `${path}.tmp`;
   rmSync(temporary, { force: true });
   const db = createDatabase(temporary);
   try {
     db.exec("PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF");
-    populate(db, entities, relations, meta);
+    populate(db, entities, relations, meta, tables);
   } finally {
     db.close();
   }
@@ -113,10 +117,6 @@ function toRecord(row: Record<string, unknown>): EntityRecord {
 export function getEntity(db: DatabaseSync, type: EntityType, id: number): EntityRecord | undefined {
   const row = db.prepare("SELECT id, name, kind, data FROM entities WHERE type = ? AND id = ?").get(type, id);
   return row ? toRecord(row) : undefined;
-}
-
-function escapeLike(text: string): string {
-  return text.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
 export function listEntities(

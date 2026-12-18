@@ -1,5 +1,7 @@
-import { Item, loadCache, NPC, Obj } from "@abextm/cache2/node";
+import type { GameValID } from "@abextm/cache2";
+import { Enum, GameVal, Item, loadCache, NPC, Obj, Param, Sprites, Struct } from "@abextm/cache2/node";
 import type { Entity, Relation } from "./model.js";
+import { buildTables, type GameTables } from "./tables.js";
 import { classifyItems, classifyTransformable, cleanName, itemRelations, transformRelations } from "./variants.js";
 
 type ParamValue = string | number | bigint;
@@ -10,13 +12,20 @@ export function paramsToObject(params: ReadonlyMap<number, ParamValue>): Record<
 
 const OPTION_SLOTS = 5;
 
+/** The gameval group that names sprites; the cache lists the groups only by number. */
+const SPRITE_GAMEVAL_GROUP = 12;
+
 export function optionTexts(ops: ReadonlyMap<number, { text: string | null }>): (string | null)[] {
   return Array.from({ length: OPTION_SLOTS }, (_, slot) => ops.get(slot)?.text ?? null);
 }
 
-export interface DecodedCache {
+export interface DecodedEntities {
   entities: Entity[];
   relations: Relation[];
+}
+
+export interface DecodedCache extends DecodedEntities {
+  tables: GameTables;
 }
 
 /**
@@ -42,7 +51,7 @@ function copyFields(item: Item, byId: Map<number, Item>) {
   };
 }
 
-export function buildEntities(items: Item[], npcs: NPC[], objects: Obj[]): DecodedCache {
+export function buildEntities(items: Item[], npcs: NPC[], objects: Obj[]): DecodedEntities {
   const itemKinds = classifyItems(items);
   const itemsById = new Map(items.map((item) => [item.id, item]));
   const entities: Entity[] = [
@@ -109,5 +118,8 @@ export function buildEntities(items: Item[], npcs: NPC[], objects: Obj[]): Decod
 
 export async function decodeCache(cacheDir: string): Promise<DecodedCache> {
   const cache = await loadCache(cacheDir);
-  return buildEntities(await Item.all(cache), await NPC.all(cache), await Obj.all(cache));
+  const decoded = buildEntities(await Item.all(cache), await NPC.all(cache), await Obj.all(cache));
+  const spriteNames = new Map([...(await GameVal.all(cache, SPRITE_GAMEVAL_GROUP as GameValID))].map(([id, { name }]) => [id, name]));
+  const tables = buildTables(await Enum.all(cache), await Struct.all(cache), await Param.all(cache), await Sprites.all(cache), spriteNames);
+  return { ...decoded, tables };
 }
