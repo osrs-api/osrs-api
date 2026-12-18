@@ -36,6 +36,7 @@ function Whip() {
 | `useItems(filters?)`, `useNpcs(filters?)`, `useObjects(filters?)` | A page. While the next page or filter loads, the previous result stays in `data` and `isPlaceholderData` is true |
 | `useEnum(id)`, `useStruct(id)`, `useParamDefinition(id)`, `useSprite(id)` | One enum, struct, param definition or sprite. `useParamDefinition` is not called `useParam` because `useParams` is React Router's |
 | `useEnums(filters?)`, `useStructs(filters?)`, `useParamDefinitions(filters?)`, `useSprites(filters?)` | A page of each, with that collection's filters |
+| `useDbTable(id)`, `useDbRow(id)`, `useDbTables(filters?)`, `useDbRows(filters?)` | Database tables and rows |
 | `useRevision()` | Which game cache the data came from and how the last update went |
 | `useOsrsApi()` | The client from the provider, for anything the hooks do not cover |
 

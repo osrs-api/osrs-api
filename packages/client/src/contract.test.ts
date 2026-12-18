@@ -70,6 +70,13 @@ describe("the client against the real server code", () => {
     await expect(api.sprites.png(1, 9)).rejects.toMatchObject({ status: 404 });
   });
 
+  it("reads database tables and their rows", async () => {
+    expect((await api.dbtables.list({ name: "quest" })).data).toEqual([{ id: 0, name: "quest", rowCount: 2 }]);
+    expect((await api.dbtables.get(0)).columns).toHaveLength(1);
+    expect((await api.dbrows.list({ table: 5 })).data.map((row) => row.id)).toEqual([200]);
+    expect((await api.dbrows.get(200)).columns[0]!.values).toEqual([[8, 35], [4, 30]]);
+  });
+
   it("reports the revision", async () => {
     expect(await api.revision()).toMatchObject({ cacheId: "2807", build: "243" });
   });

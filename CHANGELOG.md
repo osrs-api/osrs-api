@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-18
+### Added
+- The game's database tables are served at `/dbtables` and `/dbrows`, with client methods and React hooks. The database is rebuilt on first start after upgrading.
+
 ## [0.11.0] - 2026-12-18
 ### Added
 - The server logs a warning when the item icons were rendered from a different cache than the one loaded. Icons rendered before this version count as outdated until the renderer is run again.

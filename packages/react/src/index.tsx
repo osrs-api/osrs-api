@@ -17,6 +17,12 @@ import type {
   ParamList,
   ParamListParams,
   Revision,
+  DbRow,
+  DbRowList,
+  DbRowListParams,
+  DbTableDetail,
+  DbTableList,
+  DbTableListParams,
   Sprite,
   SpriteList,
   SpriteListParams,
@@ -25,7 +31,7 @@ import type {
   StructListParams,
 } from "@osrs-api/client";
 
-export type { EnumListParams, ListParams, OsrsApi, ParamListParams, SpriteListParams, StructListParams } from "@osrs-api/client";
+export type { DbRowListParams, DbTableListParams, EnumListParams, ListParams, OsrsApi, ParamListParams, SpriteListParams, StructListParams } from "@osrs-api/client";
 
 /** Game data changes about weekly and the server lets clients keep it for 5 minutes, so do not refetch sooner. */
 const STALE_MS = 5 * 60 * 1000;
@@ -119,6 +125,18 @@ export const useStructs = (params?: StructListParams, options?: QueryOptions<Str
 
 export const useParamDefinitions = (params?: ParamListParams, options?: QueryOptions<ParamList>) =>
   useList("params", params, (api, p, signal) => api.params.list(p, { signal }), options);
+
+export const useDbTable = (id: number | undefined, options?: QueryOptions<DbTableDetail>) =>
+  useGet("dbtables", id, (api, i, signal) => api.dbtables.get(i, { signal }), options);
+
+export const useDbRow = (id: number | undefined, options?: QueryOptions<DbRow>) =>
+  useGet("dbrows", id, (api, i, signal) => api.dbrows.get(i, { signal }), options);
+
+export const useDbTables = (params?: DbTableListParams, options?: QueryOptions<DbTableList>) =>
+  useList("dbtables", params, (api, p, signal) => api.dbtables.list(p, { signal }), options);
+
+export const useDbRows = (params?: DbRowListParams, options?: QueryOptions<DbRowList>) =>
+  useList("dbrows", params, (api, p, signal) => api.dbrows.list(p, { signal }), options);
 
 export const useSprites = (params?: SpriteListParams, options?: QueryOptions<SpriteList>) =>
   useList("sprites", params, (api, p, signal) => api.sprites.list(p, { signal }), options);

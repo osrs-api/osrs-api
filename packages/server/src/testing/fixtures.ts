@@ -90,6 +90,15 @@ export const fixtureObjects: Obj[] = [
 ];
 
 export const fixtureTables: GameTables = {
+  dbtables: [
+    { id: 0, name: "quest", rowCount: 2, columns: [{ index: 0, name: "displayname", types: ["string"], values: [] }] },
+    { id: 5, name: "slayer_task", rowCount: 1, columns: [] },
+  ],
+  dbrows: [
+    { id: 100, tableId: 0, name: "quest_cook", columns: [{ index: 0, name: "displayname", types: ["string"], values: [["Cook's Assistant"]] }] },
+    { id: 101, tableId: 0, name: null, columns: [] },
+    { id: 200, tableId: 5, name: "slayer_bats", columns: [{ index: 3, name: "requirement_stats", types: ["stat", "int"], values: [[8, 35], [4, 30]] }] },
+  ],
   enums: [
     { id: 1, keyType: "int", valueType: "item", defaultValue: -1, entries: [[0, 4151], [1, 995]] },
     { id: 2, keyType: "int", valueType: "string", defaultValue: "", entries: [[0, "Attack"], [1, "Defence"], [5, "Prayer"]] },

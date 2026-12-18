@@ -74,7 +74,47 @@ const pagingParameters: Schema[] = [
   { name: "offset", in: "query", schema: { ...integer, minimum: 0, default: 0 } },
 ];
 
+const dbColumns: Schema = {
+  type: "array",
+  description: "Columns that are set, ordered by `index`.",
+  items: {
+    type: "object",
+    required: ["index", "name", "types", "values"],
+    properties: {
+      index: integer,
+      name: { type: ["string", "null"] },
+      types: { type: "array", items: typeSchema(TYPE_NOTE) },
+      values: { type: "array", description: "Tuples shaped like `types`.", items: { type: "array", items: value } },
+    },
+  },
+};
+
 const TABLES: TableCollection[] = [
+  {
+    path: "dbtables",
+    tag: "DB tables",
+    schema: "DbTable",
+    noun: "database table",
+    detailDescription: "A table of the game's internal database, such as `quest` or `slayer_task`. Column `values` are the defaults for rows that leave the column unset.",
+    filters: [
+      { name: "name", in: "query", description: "Exact name, case-insensitive.", schema: { type: "string" } },
+      { name: "q", in: "query", description: "Substring of the name, case-insensitive.", schema: { type: "string" } },
+    ],
+    summary: { id: integer, name: nullableString, rowCount: integer },
+    detail: { columns: dbColumns },
+  },
+  {
+    path: "dbrows",
+    tag: "DB rows",
+    schema: "DbRow",
+    noun: "database row",
+    detailDescription: "One row of a database table. A value of type `dbRow` is the id of another row.",
+    filters: [
+      { name: "table", in: "query", description: "Only rows of this dbtable id.", schema: { ...integer, minimum: 0 } },
+      { name: "name", in: "query", description: "Exact name, case-insensitive.", schema: { type: "string" } },
+    ],
+    summary: { id: integer, tableId: integer, name: nullableString, columns: dbColumns },
+  },
   {
     path: "enums",
     tag: "Enums",

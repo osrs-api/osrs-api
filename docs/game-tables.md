@@ -45,3 +45,17 @@ A few type characters the decoder has no name for come out as `unknown_<code>`.
 - 64-bit values are written as strings. None exist in the cache today.
 - Where the cache stores the text `null` as a default (10 string params and 43 enums do), it is returned as that text. It means "no default".
 - The tables are decoded from the same revision as everything else and are replaced with it.
+
+## Database tables
+
+The newer game data, such as quests, slayer tasks and skill unlocks, lives in database tables. `GET /dbtables` lists them (filter by `name` or `q`), and `GET /dbtables/:id` shows a table's columns. `GET /dbrows?table=<id>` returns its rows in full; `GET /dbrows/:id` returns one.
+
+```bash
+curl 'localhost:3000/dbtables?name=quest'
+curl 'localhost:3000/dbrows?table=0&limit=5'
+```
+
+- A column's `values` are tuples shaped like its `types`: a `[stat, int]` column is `[[8, 35], [4, 30]]`.
+- A row lists only the columns it sets. Defaults for the rest are in the table's columns.
+- A value of type `dbRow` is another row's id.
+- The values are as the cache stores them. Many are bare codes (a quest's `difficulty` is a number) that are not translated.

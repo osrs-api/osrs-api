@@ -1,7 +1,7 @@
 {
   "name": "osrs-api",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.12.0",
   "license": "MIT",
   "packageManager": "pnpm@12.29.0",
   "engines": {

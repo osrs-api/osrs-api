@@ -159,3 +159,25 @@ describe("caching", () => {
     expect((await app.request(path, { headers: { "If-None-Match": etag } })).status).toBe(304);
   });
 });
+
+describe("database tables and rows", () => {
+  it("lists tables by name and shows their columns", async () => {
+    expect((await get("/dbtables?name=QUEST")).body.data).toEqual([{ id: 0, name: "quest", rowCount: 2 }]);
+    expect((await get("/dbtables?q=slay")).body.total).toBe(1);
+    expect((await get("/dbtables/0")).body.columns[0].name).toBe("displayname");
+  });
+
+  it("returns whole rows, filtered by table, including table 0", async () => {
+    const { body } = await get("/dbrows?table=0");
+    expect(body.data.map((row: { id: number }) => row.id)).toEqual([100, 101]);
+    expect(body.data[0].columns[0].values).toEqual([["Cook's Assistant"]]);
+    expect((await get("/dbrows?name=slayer_bats")).body.total).toBe(1);
+    expect((await get("/dbrows/200")).body).toMatchObject({ tableId: 5, columns: [{ values: [[8, 35], [4, 30]] }] });
+  });
+
+  it("rejects bad input and unknown ids", async () => {
+    expect((await get("/dbrows?table=quest")).status).toBe(400);
+    expect((await get("/dbrows/1")).status).toBe(404);
+    expect((await get("/dbtables/x")).status).toBe(400);
+  });
+});

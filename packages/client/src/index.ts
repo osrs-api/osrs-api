@@ -23,6 +23,11 @@ export type Param = Schemas["Param"];
 export type ParamList = Schemas["ParamList"];
 export type Sprite = Schemas["Sprite"];
 export type SpriteList = Schemas["SpriteList"];
+export type DbTableSummary = Schemas["DbTableSummary"];
+export type DbTableDetail = Schemas["DbTable"];
+export type DbTableList = Schemas["DbTableList"];
+export type DbRow = Schemas["DbRow"];
+export type DbRowList = Schemas["DbRowList"];
 export type Revision = Schemas["Revision"];
 
 /** Filters shared by the item, NPC and object lists. */
@@ -33,6 +38,8 @@ export type EnumListParams = Query<"/enums">;
 export type StructListParams = Query<"/structs">;
 export type ParamListParams = Query<"/params">;
 export type SpriteListParams = Query<"/sprites">;
+export type DbTableListParams = Query<"/dbtables">;
+export type DbRowListParams = Query<"/dbrows">;
 
 export interface RequestOptions {
   signal?: AbortSignal;
@@ -115,6 +122,18 @@ export function createOsrsApi({ baseUrl, apiKey, fetch: fetchImpl }: OsrsApiOpti
         unwrap(await client.GET("/items/{id}/icon.png", { params: { path: { id: itemId } }, parseAs: "blob", signal })),
       /** A URL for an `<img>` tag. Only works when the server needs no API key. */
       url: (itemId: number): string => `${baseUrl.replace(/\/+$/, "")}/items/${itemId}/icon.png`,
+    },
+    dbtables: {
+      list: async (query?: DbTableListParams, { signal }: RequestOptions = {}): Promise<DbTableList> =>
+        unwrap(await client.GET("/dbtables", { params: { query }, signal })),
+      get: async (id: number, { signal }: RequestOptions = {}): Promise<DbTableDetail> =>
+        unwrap(await client.GET("/dbtables/{id}", { params: { path: { id } }, signal })),
+    },
+    dbrows: {
+      list: async (query?: DbRowListParams, { signal }: RequestOptions = {}): Promise<DbRowList> =>
+        unwrap(await client.GET("/dbrows", { params: { query }, signal })),
+      get: async (id: number, { signal }: RequestOptions = {}): Promise<DbRow> =>
+        unwrap(await client.GET("/dbrows/{id}", { params: { path: { id } }, signal })),
     },
     sprites: {
       list: async (query?: SpriteListParams, { signal }: RequestOptions = {}): Promise<SpriteList> =>

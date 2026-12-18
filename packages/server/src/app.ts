@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { getEntity, getMeta, getRelations, listEntities, type ListOptions } from "./db.js";
 import { buildOpenApi, DOCS_HTML } from "./openapi.js";
 import { rateLimit } from "./security.js";
-import { getEnum, getParam, getSprite, getSpriteFrame, getStruct, listEnums, listParams, listSprites, listStructs, type Page, type Paging } from "./tables-db.js";
+import { getDbRow, getDbTable, getEnum, getParam, getSprite, getSpriteFrame, getStruct, listDbRows, listDbTables, listEnums, listParams, listSprites, listStructs, type Page, type Paging } from "./tables-db.js";
 import { BASE_KIND, COLLECTIONS, DEFAULT_LIMIT, KINDS, MAX_LIMIT, type EntityKind, type EntityType } from "./model.js";
 
 type Query = Record<string, string | undefined>;
@@ -177,6 +177,34 @@ export function createApp(getDb: () => DatabaseSync | undefined = () => undefine
     if (id === undefined) return badId(c);
     const found = getParam(getDb()!, id);
     return found ? c.json(found) : c.json({ error: `No param with id ${id}` }, 404);
+  });
+
+  cached("/dbtables", (c) => {
+    const query = c.req.query();
+    const paging = parsePaging(query);
+    if (typeof paging === "string") return c.json({ error: paging }, 400);
+    return c.json(pageBody(listDbTables(getDb()!, { name: query.name, contains: query.q, ...paging }), paging));
+  });
+  cached("/dbtables/:id", (c) => {
+    const id = idOf(c);
+    if (id === undefined) return badId(c);
+    const found = getDbTable(getDb()!, id);
+    return found ? c.json(found) : c.json({ error: `No dbtable with id ${id}` }, 404);
+  });
+
+  cached("/dbrows", (c) => {
+    const query = c.req.query();
+    const paging = parsePaging(query);
+    if (typeof paging === "string") return c.json({ error: paging }, 400);
+    const table = parseInteger(query.table, -1, 0, Number.MAX_SAFE_INTEGER);
+    if (table === undefined) return c.json({ error: "table must be a non-negative integer" }, 400);
+    return c.json(pageBody(listDbRows(getDb()!, { ...(query.table !== undefined ? { table } : {}), name: query.name, ...paging }), paging));
+  });
+  cached("/dbrows/:id", (c) => {
+    const id = idOf(c);
+    if (id === undefined) return badId(c);
+    const found = getDbRow(getDb()!, id);
+    return found ? c.json(found) : c.json({ error: `No dbrow with id ${id}` }, 404);
   });
 
   cached("/sprites", (c) => {
