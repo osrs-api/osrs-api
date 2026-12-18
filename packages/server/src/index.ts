@@ -25,6 +25,7 @@ const apiKeys = list(process.env.API_KEY);
 const corsOrigins = list(process.env.CORS_ORIGIN);
 const appOptions = {
   apiKeys,
+  iconDir: join(dataDir, "images", "items"),
   rateLimitPerMinute: numberFromEnv("RATE_LIMIT_PER_MINUTE", 0),
   trustProxyHops: numberFromEnv("TRUST_PROXY_HOPS", 0),
   ...(corsOrigins.length > 0 ? { corsOrigin: corsOrigins } : {}),

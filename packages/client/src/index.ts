@@ -109,6 +109,13 @@ export function createOsrsApi({ baseUrl, apiKey, fetch: fetchImpl }: OsrsApiOpti
       get: async (id: number, { signal }: RequestOptions = {}): Promise<Param> =>
         unwrap(await client.GET("/params/{id}", { params: { path: { id } }, signal })),
     },
+    icons: {
+      /** An item's inventory icon. Use this when the server needs an API key, which an `<img>` tag cannot send. */
+      png: async (itemId: number, { signal }: RequestOptions = {}): Promise<Blob> =>
+        unwrap(await client.GET("/items/{id}/icon.png", { params: { path: { id: itemId } }, parseAs: "blob", signal })),
+      /** A URL for an `<img>` tag. Only works when the server needs no API key. */
+      url: (itemId: number): string => `${baseUrl.replace(/\/+$/, "")}/items/${itemId}/icon.png`,
+    },
     sprites: {
       list: async (query?: SpriteListParams, { signal }: RequestOptions = {}): Promise<SpriteList> =>
         unwrap(await client.GET("/sprites", { params: { query }, signal })),
