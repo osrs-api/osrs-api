@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t osrs-api .
       - run: docker run -d --name osrs-api -p 3000:3000 osrs-api
       - name: Wait for the first update
