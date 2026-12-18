@@ -37,7 +37,7 @@ On first start the server downloads the latest complete cache (about 215 MB) and
 
 Interactive docs are at `/docs` and the OpenAPI 3.1 spec at `/openapi.json`. The docs page loads its UI script from jsDelivr (version-pinned and integrity-checked), so it needs internet access in the browser; the spec does not.
 
-Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /enums`, `/structs`, `/params`, `/sprites` and their `/:id`, `GET /sprites/:id/:frame.png`, `GET /revision`, `GET /health`, `GET /docs`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md); enums, structs, params and sprites in [docs/game-tables.md](docs/game-tables.md).
+Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /enums`, `/structs`, `/params`, `/sprites` and their `/:id`, `GET /sprites/:id/:frame.png`, `GET /items/:id/icon.png`, `GET /revision`, `GET /health`, `GET /docs`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md); enums, structs, params and sprites in [docs/game-tables.md](docs/game-tables.md).
 
 Data responses carry an `ETag` and `Cache-Control: max-age=300` (`public`, or `private` when an API key is set), so browsers and CDNs can reuse them and revalidate with `If-None-Match` for an empty `304`. This saves bandwidth; the server still runs the query to compute the tag.
 
@@ -56,7 +56,9 @@ Item icons are rendered from cache models by RuneLite's own rasterizer, which ne
 docker compose --profile icons run --rm icons
 ```
 
-It reads the cache from the shared `/data` volume and writes 36x32 PNGs to `/data/images/items`. About 32,000 icons take roughly 90 seconds and 1.3 GB of memory at the default `-Xmx1g`. The cache directory must be mounted writable (RuneLite opens the files read-write, but does not modify them).
+It reads the cache from the shared `/data` volume and writes 36x32 PNGs to `/data/images/items`. About 32,000 icons take two to three minutes and 1.3 GB of memory at the default `-Xmx1g`. The cache directory must be mounted writable (RuneLite opens the files read-write, but does not modify them).
+
+The server serves them at `GET /items/:id/icon.png`. The renderer does not run by itself: run it again after a game update, or new items have no icon and changed ones keep the old picture. Until you do, the server logs a warning after each update check.
 
 ## Using it from TypeScript
 
@@ -108,7 +110,7 @@ Layout:
 1. Items, NPCs and objects, SQLite loading and automatic updates
 2. Typed TypeScript client and React hooks, generated from the OpenAPI spec (built, not yet published to npm)
 3. Game tables (enums, structs, params) and UI sprites (built; the newer `dbtable` and `dbrow` tables are not served yet)
-4. Item icons wired into the server
+4. Item icons, served from the renderer's output (built)
 5. Quests, spells, prayers, skills and slayer data
 6. Map terrain and object placements
 

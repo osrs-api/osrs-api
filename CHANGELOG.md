@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-18
+### Added
+- The server logs a warning when the item icons were rendered from a different cache than the one loaded. Icons rendered before this version count as outdated until the renderer is run again.
+
+## [0.10.0] - 2026-12-18
+### Added
+- The server serves item icons made by the icon renderer at `/items/{id}/icon.png`, and `@osrs-api/client` has `icons.png()` and `icons.url()`.
+
 ## [0.9.0] - 2026-12-18
 ### Added
 - `@osrs-api/client` has `enums`, `structs`, `params` and `sprites`, with `sprites.png()` for the image as a `Blob` and `sprites.pngUrl()` for an `<img>` tag. `@osrs-api/react` has matching hooks (`useEnum`, `useStruct`, `useParamDefinition`, `useSprite` and their list forms).

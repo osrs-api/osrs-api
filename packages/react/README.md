@@ -39,7 +39,7 @@ function Whip() {
 | `useRevision()` | Which game cache the data came from and how the last update went |
 | `useOsrsApi()` | The client from the provider, for anything the hooks do not cover |
 
-Sprite images are not a hook: use `useOsrsApi().sprites.pngUrl(id)` as an `<img>` source when the server has no API key, or `sprites.png(id)` for a `Blob` when it has one.
+Item icons are not a hook either: use `useOsrsApi().icons.url(itemId)`. Sprite images are not a hook: use `useOsrsApi().sprites.pngUrl(id)` as an `<img>` source when the server has no API key, or `sprites.png(id)` for a `Blob` when it has one.
 
 Every hook takes the usual TanStack Query options as its last argument (`enabled`, `select`, `staleTime`, ...). Data is treated as fresh for 5 minutes, matching the server's `Cache-Control`.
 

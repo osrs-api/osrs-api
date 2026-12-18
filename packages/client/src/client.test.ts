@@ -108,6 +108,15 @@ describe("sprite images", () => {
   });
 });
 
+describe("item icons", () => {
+  it("fetches the icon as a Blob and builds its URL", async () => {
+    const { api, requests } = apiWith(() => new Response(new Uint8Array([1]), { headers: { "Content-Type": "image/png" } }));
+    expect((await api.icons.png(4151)).type).toBe("image/png");
+    expect(new URL(requests[0]!.url).pathname).toBe("/items/4151/icon.png");
+    expect(api.icons.url(4151)).toBe("https://api.example.test/items/4151/icon.png");
+  });
+});
+
 describe("errors", () => {
   it("throws OsrsApiError with the status and the server's message", async () => {
     const { api } = apiWith(() => json({ error: "No item with id 9" }, 404));

@@ -2,7 +2,9 @@ import { Hono, type Context, type Handler, type MiddlewareHandler } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
 import { cors } from "hono/cors";
 import { etag, RETAINED_304_HEADERS } from "hono/etag";
+import { readFile } from "node:fs/promises";
 import type { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
 import { getEntity, getMeta, getRelations, listEntities, type ListOptions } from "./db.js";
 import { buildOpenApi, DOCS_HTML } from "./openapi.js";
 import { rateLimit } from "./security.js";
@@ -52,6 +54,8 @@ export interface AppOptions {
   corsOrigin?: string | string[];
   /** Extra fields for /revision, such as when the last update check ran and whether it failed. */
   getUpdateStatus?: () => Record<string, string>;
+  /** Where the icon renderer writes `<item id>.png`; without it every icon is a 404. */
+  iconDir?: string;
 }
 
 /** The data only changes when a new revision loads, so a few minutes of staleness is harmless and saves repeat requests. */
@@ -64,7 +68,7 @@ const RATE_LIMIT_HEADERS = ["RateLimit-Limit", "RateLimit-Remaining", "RateLimit
 
 /** `getDb` is called per request so a freshly loaded database can replace the old one without a restart. */
 export function createApp(getDb: () => DatabaseSync | undefined = () => undefined, options: AppOptions = {}): Hono {
-  const { apiKeys = [], rateLimitPerMinute = 0, trustProxyHops = 0, corsOrigin = "*", getUpdateStatus } = options;
+  const { apiKeys = [], rateLimitPerMinute = 0, trustProxyHops = 0, corsOrigin = "*", getUpdateStatus, iconDir } = options;
   const app = new Hono();
 
   app.use("*", cors({ origin: corsOrigin, allowMethods: ["GET", "HEAD", "OPTIONS"], allowHeaders: ["Authorization"], exposeHeaders: RATE_LIMIT_HEADERS, maxAge: 86400 }));
@@ -124,6 +128,16 @@ export function createApp(getDb: () => DatabaseSync | undefined = () => undefine
       return c.json({ ...entity, relations: getRelations(getDb()!, type, id) });
     });
   }
+
+  cached("/items/:id/icon.png", async (c) => {
+    const id = idOf(c);
+    if (id === undefined) return badId(c);
+    const png = iconDir === undefined ? undefined : await readFile(join(iconDir, `${id}.png`)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return undefined;
+    });
+    return png ? c.body(png, 200, { "Content-Type": "image/png" }) : c.json({ error: `No icon for item ${id}` }, 404);
+  });
 
   cached("/enums", (c) => {
     const paging = parsePaging(c.req.query());
