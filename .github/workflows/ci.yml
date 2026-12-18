@@ -16,6 +16,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Client types match the server's OpenAPI spec
+        run: pnpm --filter @osrs-api/client generate && git diff --exit-code packages/client/src/schema.ts
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build

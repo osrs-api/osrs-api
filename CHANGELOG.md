@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-18
+### Added
+- `@osrs-api/client`, a typed client whose types are generated from the OpenAPI spec, and `@osrs-api/react`, React Query hooks on top of it. Neither is published to npm yet.
+- CI fails when the generated client types no longer match the server's OpenAPI spec.
+
+### Changed
+- The OpenAPI spec names its list, detail and revision response schemas, so generated clients get readable types.
+
 ## [0.5.0] - 2026-12-18
 ### Added
 - Item, NPC and object responses carry an `ETag` and a five-minute `Cache-Control`, and answer `If-None-Match` with an empty `304` that keeps the CORS and rate limit headers. Responses are `private` when an API key is set.

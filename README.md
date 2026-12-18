@@ -58,6 +58,28 @@ docker compose --profile icons run --rm icons
 
 It reads the cache from the shared `/data` volume and writes 36x32 PNGs to `/data/images/items`. About 32,000 icons take roughly 90 seconds and 1.3 GB of memory at the default `-Xmx1g`. The cache directory must be mounted writable (RuneLite opens the files read-write, but does not modify them).
 
+## Using it from TypeScript
+
+```bash
+npm install @osrs-api/client           # any JS runtime with fetch
+npm install @osrs-api/react @tanstack/react-query   # React hooks
+```
+
+```tsx
+import { createOsrsApi } from "@osrs-api/client";
+import { OsrsApiProvider, useItem } from "@osrs-api/react";
+
+const client = createOsrsApi({ baseUrl: "https://your-osrs-api.example.com" });
+
+function Whip() {
+  const { data, error } = useItem(4151);
+  return <p>{error ? error.message : data?.name}</p>;
+}
+// <QueryClientProvider ...><OsrsApiProvider client={client}><Whip /></OsrsApiProvider></QueryClientProvider>
+```
+
+The types come from the OpenAPI spec, so a result is `ItemDetail`, not `any`. See each package's README for the full API.
+
 ## Development
 
 Requires Node 22.13+ (for the built-in `node:sqlite`) and [pnpm](https://pnpm.io). The icon renderer additionally needs a JDK 17+.
@@ -76,13 +98,15 @@ Layout:
 | Path | What |
 |---|---|
 | `packages/server` | The API (Hono, TypeScript) |
+| `packages/client` | `@osrs-api/client`: typed client. `src/schema.ts` is generated from the server's OpenAPI spec; run `pnpm --filter @osrs-api/client generate` after changing the API, and CI fails if it is stale |
+| `packages/react` | `@osrs-api/react`: React Query hooks on top of the client |
 | `services/icon-renderer` | Optional Java icon renderer built on RuneLite's `net.runelite:cache` |
 | `SPIKE.md` | Findings from decoding a real cache: what is in it, what is not, and how it was verified. The scripts behind it were removed; they are in git history before 0.4.2 |
 
 ## Roadmap
 
 1. Items, NPCs and objects, SQLite loading and automatic updates
-2. Typed TypeScript client and React hooks, generated from the OpenAPI spec
+2. Typed TypeScript client and React hooks, generated from the OpenAPI spec (built, not yet published to npm)
 3. Game tables (enums, structs, params) and UI sprites
 4. Item icons wired into the server
 5. Quests, spells, prayers, skills and slayer data

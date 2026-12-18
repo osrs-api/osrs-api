@@ -8,3 +8,4 @@ build/
 spike/node_modules/
 spike/data/
 spike/caches.json
+packages/client/openapi.json
