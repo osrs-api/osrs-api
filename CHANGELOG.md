@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-18
+### Added
+- A security policy that points to GitHub's private vulnerability reporting, and weekly Dependabot updates for npm, GitHub Actions, Docker and Gradle.
+
 ## [0.6.0] - 2026-12-18
 ### Added
 - `@osrs-api/client`, a typed client whose types are generated from the OpenAPI spec, and `@osrs-api/react`, React Query hooks on top of it. Neither is published to npm yet.
