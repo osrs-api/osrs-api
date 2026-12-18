@@ -2,12 +2,12 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { createApp } from "@osrs-api/server/src/app.js";
 import { buildEntities } from "@osrs-api/server/src/decode.js";
 import { createDatabase, populate } from "@osrs-api/server/src/db.js";
-import { fixtureItems, fixtureNpcs, fixtureObjects } from "@osrs-api/server/src/testing/fixtures.js";
-import { createOsrsApi, OsrsApiError, type ItemDetail, type NpcDetail, type Relation } from "./index.js";
+import { fixtureItems, fixtureNpcs, fixtureObjects, fixtureTables } from "@osrs-api/server/src/testing/fixtures.js";
+import { createOsrsApi, OsrsApiError, type EnumDetail, type ItemDetail, type NpcDetail, type Param, type Relation, type Sprite, type StructDetail } from "./index.js";
 
 const db = createDatabase(":memory:");
 const { entities, relations } = buildEntities(fixtureItems, fixtureNpcs, fixtureObjects);
-populate(db, entities, relations, { cacheId: "2807", build: "243" });
+populate(db, entities, relations, { cacheId: "2807", build: "243" }, fixtureTables);
 
 function apiFor(options: { apiKeys?: string[]; apiKey?: string } = {}) {
   const app = createApp(() => db, { apiKeys: options.apiKeys });
@@ -41,6 +41,35 @@ describe("the client against the real server code", () => {
     expect((await api.objects.list()).data.map((o) => o.id)).toEqual([2]);
   });
 
+  it("reads enums, with typed keys and values", async () => {
+    const enums = await api.enums.list({ keyType: "int" });
+    expect(enums.data.map((e) => [e.id, e.valueType, e.size])).toEqual([[1, "item", 2], [2, "string", 3]]);
+    const skills = await api.enums.get(2);
+    expect(skills.entries).toEqual([{ key: 0, value: "Attack" }, { key: 1, value: "Defence" }, { key: 5, value: "Prayer" }]);
+    expectTypeOf(skills).toEqualTypeOf<EnumDetail>();
+    expectTypeOf(skills.entries[0]!.value).toEqualTypeOf<string | number>();
+  });
+
+  it("reads structs and params, and finds structs by param", async () => {
+    expect((await api.structs.list({ param: 2 })).data.map((s) => s.id)).toEqual([10, 11]);
+    const struct = await api.structs.get(10);
+    expect(struct.params).toEqual([{ id: 1, type: "string", value: "Regular" }, { id: 2, type: "int", value: 7 }]);
+    expect(await api.params.get(2)).toEqual({ id: 2, type: "int", members: true, defaultValue: 0 });
+    expect((await api.params.list({ type: "item" })).data).toHaveLength(1);
+    expectTypeOf(struct).toEqualTypeOf<StructDetail>();
+    expectTypeOf(await api.params.get(1)).toEqualTypeOf<Param>();
+  });
+
+  it("reads sprites and fetches the exact image the server stored", async () => {
+    expect((await api.sprites.list({ q: "icon" })).data).toEqual([{ id: 0, name: "stats_icon,0", width: 2, height: 2, frames: 1 }]);
+    const sprite = await api.sprites.get(1);
+    expect(sprite).toEqual({ id: 1, name: "map_dot,0", width: 1, height: 1, frames: 2 });
+    expectTypeOf(sprite).toEqualTypeOf<Sprite>();
+    const png = new Uint8Array(await (await api.sprites.png(1, 1)).arrayBuffer());
+    expect([...png]).toEqual([...fixtureTables.sprites[1]!.frames[1]!]);
+    await expect(api.sprites.png(1, 9)).rejects.toMatchObject({ status: 404 });
+  });
+
   it("reports the revision", async () => {
     expect(await api.revision()).toMatchObject({ cacheId: "2807", build: "243" });
   });
@@ -72,6 +101,10 @@ describe("the client against the real server code", () => {
     const wrongLimit = () => api.items.list({ limit: "5" });
     // @ts-expect-error there is no such filter
     const wrongFilter = () => api.items.list({ colour: "red" });
-    expect([wrongId, wrongLimit, wrongFilter]).toHaveLength(3);
+    // @ts-expect-error `param` is a number
+    const wrongParam = () => api.structs.list({ param: "506" });
+    // @ts-expect-error frames are numbers
+    const wrongFrame = () => api.sprites.png(1, "0");
+    expect([wrongId, wrongLimit, wrongFilter, wrongParam, wrongFrame]).toHaveLength(5);
   });
 });

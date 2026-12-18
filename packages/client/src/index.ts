@@ -13,10 +13,26 @@ export type ObjectDetail = Schemas["ObjectDetail"];
 export type ObjectList = Schemas["ObjectList"];
 export type Relation = Schemas["Relation"];
 export type Condition = Schemas["Condition"];
+export type EnumSummary = Schemas["EnumSummary"];
+export type EnumDetail = Schemas["Enum"];
+export type EnumList = Schemas["EnumList"];
+export type StructSummary = Schemas["StructSummary"];
+export type StructDetail = Schemas["Struct"];
+export type StructList = Schemas["StructList"];
+export type Param = Schemas["Param"];
+export type ParamList = Schemas["ParamList"];
+export type Sprite = Schemas["Sprite"];
+export type SpriteList = Schemas["SpriteList"];
 export type Revision = Schemas["Revision"];
 
 /** Filters shared by the item, NPC and object lists. */
 export type ListParams = NonNullable<paths["/items"]["get"]["parameters"]["query"]>;
+
+type Query<P extends keyof paths> = NonNullable<paths[P]["get"]["parameters"]["query"]>;
+export type EnumListParams = Query<"/enums">;
+export type StructListParams = Query<"/structs">;
+export type ParamListParams = Query<"/params">;
+export type SpriteListParams = Query<"/sprites">;
 
 export interface RequestOptions {
   signal?: AbortSignal;
@@ -74,6 +90,35 @@ export function createOsrsApi({ baseUrl, apiKey, fetch: fetchImpl }: OsrsApiOpti
         unwrap(await client.GET("/objects", { params: { query }, signal })),
       get: async (id: number, { signal }: RequestOptions = {}): Promise<ObjectDetail> =>
         unwrap(await client.GET("/objects/{id}", { params: { path: { id } }, signal })),
+    },
+    enums: {
+      list: async (query?: EnumListParams, { signal }: RequestOptions = {}): Promise<EnumList> =>
+        unwrap(await client.GET("/enums", { params: { query }, signal })),
+      get: async (id: number, { signal }: RequestOptions = {}): Promise<EnumDetail> =>
+        unwrap(await client.GET("/enums/{id}", { params: { path: { id } }, signal })),
+    },
+    structs: {
+      list: async (query?: StructListParams, { signal }: RequestOptions = {}): Promise<StructList> =>
+        unwrap(await client.GET("/structs", { params: { query }, signal })),
+      get: async (id: number, { signal }: RequestOptions = {}): Promise<StructDetail> =>
+        unwrap(await client.GET("/structs/{id}", { params: { path: { id } }, signal })),
+    },
+    params: {
+      list: async (query?: ParamListParams, { signal }: RequestOptions = {}): Promise<ParamList> =>
+        unwrap(await client.GET("/params", { params: { query }, signal })),
+      get: async (id: number, { signal }: RequestOptions = {}): Promise<Param> =>
+        unwrap(await client.GET("/params/{id}", { params: { path: { id } }, signal })),
+    },
+    sprites: {
+      list: async (query?: SpriteListParams, { signal }: RequestOptions = {}): Promise<SpriteList> =>
+        unwrap(await client.GET("/sprites", { params: { query }, signal })),
+      get: async (id: number, { signal }: RequestOptions = {}): Promise<Sprite> =>
+        unwrap(await client.GET("/sprites/{id}", { params: { path: { id } }, signal })),
+      /** The image of one frame. Use this when the server needs an API key, which an `<img>` tag cannot send. */
+      png: async (id: number, frame = 0, { signal }: RequestOptions = {}): Promise<Blob> =>
+        unwrap(await client.GET("/sprites/{id}/{frame}.png", { params: { path: { id, frame } }, parseAs: "blob", signal })),
+      /** A URL for an `<img>` tag. Only works when the server needs no API key. */
+      pngUrl: (id: number, frame = 0): string => `${baseUrl.replace(/\/+$/, "")}/sprites/${id}/${frame}.png`,
     },
   };
 }

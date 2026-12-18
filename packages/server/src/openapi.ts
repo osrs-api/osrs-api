@@ -213,7 +213,8 @@ function listParameters(type: EntityType): Schema[] {
 const required = (properties: Schema): Schema => ({ type: "object", required: Object.keys(properties), properties });
 
 function tableSchemas(table: TableCollection): Record<string, Schema> {
-  const summaryName = `${table.schema}Summary`;
+  // Without extra detail fields the summary is the whole thing, so it keeps the plain name.
+  const summaryName = table.detail ? `${table.schema}Summary` : table.schema;
   return {
     [summaryName]: required(table.summary),
     ...(table.detail ? { [table.schema]: required({ ...table.summary, ...table.detail }) } : {}),
@@ -314,7 +315,7 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
         description: table.detailDescription,
         parameters: [{ name: "id", in: "path", required: true, schema: { ...integer, minimum: 0 } }],
         responses: {
-          "200": jsonResponse(`The ${table.noun}`, ref(table.detail ? table.schema : `${table.schema}Summary`)),
+          "200": jsonResponse(`The ${table.noun}`, ref(table.schema)),
           "304": notModified,
           "400": errorResponse("Invalid id"),
           "404": errorResponse("No such id"),

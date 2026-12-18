@@ -34,8 +34,12 @@ function Whip() {
 |---|---|
 | `useItem(id)`, `useNpc(id)`, `useObject(id)` | One entity with its relations. Pass `undefined` while the id is unknown and nothing is fetched |
 | `useItems(filters?)`, `useNpcs(filters?)`, `useObjects(filters?)` | A page. While the next page or filter loads, the previous result stays in `data` and `isPlaceholderData` is true |
+| `useEnum(id)`, `useStruct(id)`, `useParamDefinition(id)`, `useSprite(id)` | One enum, struct, param definition or sprite. `useParamDefinition` is not called `useParam` because `useParams` is React Router's |
+| `useEnums(filters?)`, `useStructs(filters?)`, `useParamDefinitions(filters?)`, `useSprites(filters?)` | A page of each, with that collection's filters |
 | `useRevision()` | Which game cache the data came from and how the last update went |
 | `useOsrsApi()` | The client from the provider, for anything the hooks do not cover |
+
+Sprite images are not a hook: use `useOsrsApi().sprites.pngUrl(id)` as an `<img>` source when the server has no API key, or `sprites.png(id)` for a `Blob` when it has one.
 
 Every hook takes the usual TanStack Query options as its last argument (`enabled`, `select`, `staleTime`, ...). Data is treated as fresh for 5 minutes, matching the server's `Cache-Control`.
 

@@ -78,7 +78,7 @@ function Whip() {
 // <QueryClientProvider ...><OsrsApiProvider client={client}><Whip /></OsrsApiProvider></QueryClientProvider>
 ```
 
-The types come from the OpenAPI spec, so a result is `ItemDetail`, not `any`. See each package's README for the full API.
+The types come from the OpenAPI spec, so a result is `ItemDetail`, not `any`. Enums, structs, params and sprites have `list` and `get` methods and hooks too. See each package's README for the full API.
 
 ## Development
 

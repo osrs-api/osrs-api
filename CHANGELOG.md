@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-18
+### Added
+- `@osrs-api/client` has `enums`, `structs`, `params` and `sprites`, with `sprites.png()` for the image as a `Blob` and `sprites.pngUrl()` for an `<img>` tag. `@osrs-api/react` has matching hooks (`useEnum`, `useStruct`, `useParamDefinition`, `useSprite` and their list forms).
+
+### Changed
+- The OpenAPI spec names the param and sprite schemas `Param` and `Sprite`.
+
 ## [0.8.0] - 2026-12-18
 ### Added
 - Interface sprites are decoded from the cache and served at `/sprites` and `/sprites/:id`, with every frame as a PNG at `/sprites/:id/:frame.png`. Sprites can be found by `name` or `q`.

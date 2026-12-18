@@ -1,6 +1,9 @@
 import { keepPreviousData, useQuery, type UseQueryOptions, type UseQueryResult } from "@tanstack/react-query";
 import { createContext, useContext, type ReactNode } from "react";
 import type {
+  EnumDetail,
+  EnumList,
+  EnumListParams,
   ItemDetail,
   ItemList,
   ListParams,
@@ -10,10 +13,19 @@ import type {
   ObjectList,
   OsrsApi,
   OsrsApiError,
+  Param,
+  ParamList,
+  ParamListParams,
   Revision,
+  Sprite,
+  SpriteList,
+  SpriteListParams,
+  StructDetail,
+  StructList,
+  StructListParams,
 } from "@osrs-api/client";
 
-export type { ListParams, OsrsApi } from "@osrs-api/client";
+export type { EnumListParams, ListParams, OsrsApi, ParamListParams, SpriteListParams, StructListParams } from "@osrs-api/client";
 
 /** Game data changes about weekly and the server lets clients keep it for 5 minutes, so do not refetch sooner. */
 const STALE_MS = 5 * 60 * 1000;
@@ -50,10 +62,10 @@ function useGet<T>(
   });
 }
 
-function useList<T>(
+function useList<T, P>(
   collection: string,
-  params: ListParams | undefined,
-  fetcher: (api: OsrsApi, params: ListParams | undefined, signal: AbortSignal) => Promise<T>,
+  params: P | undefined,
+  fetcher: (api: OsrsApi, params: P | undefined, signal: AbortSignal) => Promise<T>,
   options: QueryOptions<T> = {},
 ): UseQueryResult<T, OsrsApiError> {
   const api = useOsrsApi();
@@ -85,6 +97,31 @@ export const useNpcs = (params?: ListParams, options?: QueryOptions<NpcList>) =>
 
 export const useObjects = (params?: ListParams, options?: QueryOptions<ObjectList>) =>
   useList("objects", params, (api, p, signal) => api.objects.list(p, { signal }), options);
+
+export const useEnum = (id: number | undefined, options?: QueryOptions<EnumDetail>) =>
+  useGet("enums", id, (api, i, signal) => api.enums.get(i, { signal }), options);
+
+export const useStruct = (id: number | undefined, options?: QueryOptions<StructDetail>) =>
+  useGet("structs", id, (api, i, signal) => api.structs.get(i, { signal }), options);
+
+/** Named for what it fetches, because `useParams` is already React Router's. */
+export const useParamDefinition = (id: number | undefined, options?: QueryOptions<Param>) =>
+  useGet("params", id, (api, i, signal) => api.params.get(i, { signal }), options);
+
+export const useSprite = (id: number | undefined, options?: QueryOptions<Sprite>) =>
+  useGet("sprites", id, (api, i, signal) => api.sprites.get(i, { signal }), options);
+
+export const useEnums = (params?: EnumListParams, options?: QueryOptions<EnumList>) =>
+  useList("enums", params, (api, p, signal) => api.enums.list(p, { signal }), options);
+
+export const useStructs = (params?: StructListParams, options?: QueryOptions<StructList>) =>
+  useList("structs", params, (api, p, signal) => api.structs.list(p, { signal }), options);
+
+export const useParamDefinitions = (params?: ParamListParams, options?: QueryOptions<ParamList>) =>
+  useList("params", params, (api, p, signal) => api.params.list(p, { signal }), options);
+
+export const useSprites = (params?: SpriteListParams, options?: QueryOptions<SpriteList>) =>
+  useList("sprites", params, (api, p, signal) => api.sprites.list(p, { signal }), options);
 
 export function useRevision(options: QueryOptions<Revision> = {}): UseQueryResult<Revision, OsrsApiError> {
   const api = useOsrsApi();
