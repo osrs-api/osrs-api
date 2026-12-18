@@ -77,6 +77,15 @@ describe.skipIf(!cacheDir)("a real game cache (set OSRS_CACHE_DIR to run)", () =
     expect([...types].filter((t) => t.startsWith("unknown_")).length).toBeLessThan(5);
   });
 
+  it("encodes every sprite frame as a PNG of the sprite's size, and names nearly all sprites", () => {
+    const { sprites } = decoded.tables;
+    expect(sprites.length).toBeGreaterThan(8000);
+    const size = (png: Uint8Array) => [Buffer.from(png).readUInt32BE(16), Buffer.from(png).readUInt32BE(20)];
+    const wrong = sprites.filter((s) => s.frames.length === 0 || s.frames.some((png) => size(png).join() !== [s.width, s.height].join()));
+    expect(wrong.map((s) => s.id)).toEqual([]);
+    expect(sprites.filter((s) => s.name === null).length).toBeLessThan(sprites.length / 100);
+  });
+
   it("links coins to the stack-size variants that change their icon", () => {
     const variants = decoded.relations.filter((r) => r.from === 995 && r.relation === "stack_variant");
     expect(variants.length).toBeGreaterThan(5);

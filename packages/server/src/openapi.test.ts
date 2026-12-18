@@ -21,7 +21,7 @@ describe("OpenAPI spec", () => {
   it("documents exactly the data routes the app serves", () => {
     const served = app.routes
       .filter((route) => route.method === "GET" && !["/docs", "/openapi.json"].includes(route.path))
-      .map((route) => route.path.replace(/:(\w+)/g, "{$1}"))
+      .map((route) => route.path.replace(/:(\w+)\{[^}]*\.png\}/g, "{$1}.png").replace(/:(\w+)/g, "{$1}"))
       .sort();
     expect(Object.keys(spec.paths).sort()).toEqual([...new Set(served)]);
   });

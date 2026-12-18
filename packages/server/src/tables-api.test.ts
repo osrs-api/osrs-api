@@ -100,8 +100,59 @@ describe("params", () => {
   });
 });
 
+describe("sprites", () => {
+  it("lists size and frame count without the image data", async () => {
+    const { body } = await get("/sprites");
+    expect(body.data).toEqual([
+      { id: 0, name: "stats_icon,0", width: 2, height: 2, frames: 1 },
+      { id: 1, name: "map_dot,0", width: 1, height: 1, frames: 2 },
+      { id: 2, name: null, width: 1, height: 1, frames: 1 },
+    ]);
+    expect(body.total).toBe(3);
+  });
+
+  it("finds sprites by exact name or by part of it, ignoring case", async () => {
+    expect((await get("/sprites?name=MAP_DOT,0")).body.data.map((s: { id: number }) => s.id)).toEqual([1]);
+    expect((await get("/sprites?q=icon")).body.data.map((s: { id: number }) => s.id)).toEqual([0]);
+    expect((await get("/sprites?q=%25")).body.total).toBe(0);
+    expect((await get("/sprites?q=zzz")).body.total).toBe(0);
+  });
+
+  it("gets one sprite and 404s a missing or invalid one", async () => {
+    expect((await get("/sprites/1")).body).toEqual({ id: 1, name: "map_dot,0", width: 1, height: 1, frames: 2 });
+    expect((await get("/sprites/99")).status).toBe(404);
+    expect((await get("/sprites/x")).status).toBe(400);
+  });
+
+  it("serves a frame as the stored PNG", async () => {
+    const response = await app.request("/sprites/1/1.png");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("image/png");
+    const bytes = Buffer.from(await response.arrayBuffer());
+    expect(bytes.equals(Buffer.from(fixtureTables.sprites[1]!.frames[1]!))).toBe(true);
+  });
+
+  it("revalidates an image with its ETag", async () => {
+    const first = await app.request("/sprites/0/0.png");
+    expect(first.headers.get("Cache-Control")).toBe("public, max-age=300");
+    const again = await app.request("/sprites/0/0.png", { headers: { "If-None-Match": first.headers.get("ETag")! } });
+    expect(again.status).toBe(304);
+  });
+
+  it("answers 404 JSON for a frame or sprite that does not exist", async () => {
+    expect(await get("/sprites/1/2.png")).toEqual({ status: 404, body: { error: "No frame 2 of sprite 1" } });
+    expect((await get("/sprites/99/0.png")).status).toBe(404);
+  });
+
+  it("only matches frame names that are a number and .png", async () => {
+    for (const path of ["/sprites/1/0", "/sprites/1/abc.png", "/sprites/1/0.jpg"]) {
+      expect((await app.request(path)).status).toBe(404);
+    }
+  });
+});
+
 describe("caching", () => {
-  it.each(["/enums", "/enums/1", "/structs", "/structs/10", "/params", "/params/1"])("%s carries an ETag and Cache-Control", async (path) => {
+  it.each(["/enums", "/enums/1", "/structs", "/structs/10", "/params", "/params/1", "/sprites", "/sprites/0"])("%s carries an ETag and Cache-Control", async (path) => {
     const response = await app.request(path);
     expect(response.headers.get("Cache-Control")).toBe("public, max-age=300");
     const etag = response.headers.get("ETag")!;

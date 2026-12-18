@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import type { Revision } from "./openrs2.js";
 import type { Condition, Entity, EntityKind, EntityType, Relation, RelationType } from "./model.js";
 import { EMPTY_TABLES, type GameTables } from "./tables.js";
-import { insertTables, TABLES_SCHEMA } from "./tables-db.js";
+import { escapeLike, insertTables, TABLES_SCHEMA } from "./tables-db.js";
 
 /** Bump when the tables or the decoded fields change, so existing databases are rebuilt on the next start. */
 export const SCHEMA_VERSION = 2;
@@ -117,10 +117,6 @@ function toRecord(row: Record<string, unknown>): EntityRecord {
 export function getEntity(db: DatabaseSync, type: EntityType, id: number): EntityRecord | undefined {
   const row = db.prepare("SELECT id, name, kind, data FROM entities WHERE type = ? AND id = ?").get(type, id);
   return row ? toRecord(row) : undefined;
-}
-
-function escapeLike(text: string): string {
-  return text.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
 export function listEntities(

@@ -136,6 +136,11 @@ describe("describeLoaderFailure", () => {
     );
   });
 
+  it("names the heap limit when the loader hits it, since Node's native stack trace buries that line", () => {
+    const stderr = ["FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory", ...Array.from({ length: 12 }, (_, i) => `${i}: node::Abort()`)].join("\n");
+    expect(describeLoaderFailure({ message: "Command failed", signal: "SIGABRT" }, stderr)).toContain("450 MB heap limit");
+  });
+
   it("shows the last lines of the loader's own error output when there is any", () => {
     const stderr = ["a", "b", "c", "d", "e", "f", "TypeError: boom"].join("\n") + "\n";
     expect(describeLoaderFailure({ message: "Command failed", signal: null }, stderr)).toBe("Loader failed: c\nd\ne\nf\nTypeError: boom");

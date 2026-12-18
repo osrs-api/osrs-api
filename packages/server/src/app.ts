@@ -6,7 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { getEntity, getMeta, getRelations, listEntities, type ListOptions } from "./db.js";
 import { buildOpenApi, DOCS_HTML } from "./openapi.js";
 import { rateLimit } from "./security.js";
-import { getEnum, getParam, getStruct, listEnums, listParams, listStructs, type Page, type Paging } from "./tables-db.js";
+import { getEnum, getParam, getSprite, getSpriteFrame, getStruct, listEnums, listParams, listSprites, listStructs, type Page, type Paging } from "./tables-db.js";
 import { BASE_KIND, COLLECTIONS, DEFAULT_LIMIT, KINDS, MAX_LIMIT, type EntityKind, type EntityType } from "./model.js";
 
 type Query = Record<string, string | undefined>;
@@ -163,6 +163,26 @@ export function createApp(getDb: () => DatabaseSync | undefined = () => undefine
     if (id === undefined) return badId(c);
     const found = getParam(getDb()!, id);
     return found ? c.json(found) : c.json({ error: `No param with id ${id}` }, 404);
+  });
+
+  cached("/sprites", (c) => {
+    const query = c.req.query();
+    const paging = parsePaging(query);
+    if (typeof paging === "string") return c.json({ error: paging }, 400);
+    return c.json(pageBody(listSprites(getDb()!, { name: query.name, contains: query.q, ...paging }), paging));
+  });
+  cached("/sprites/:id", (c) => {
+    const id = idOf(c);
+    if (id === undefined) return badId(c);
+    const found = getSprite(getDb()!, id);
+    return found ? c.json(found) : c.json({ error: `No sprite with id ${id}` }, 404);
+  });
+  cached("/sprites/:id/:frame{[0-9]+\\.png}", (c) => {
+    const id = idOf(c);
+    if (id === undefined) return badId(c);
+    const frame = parseInt(c.req.param("frame")!, 10);
+    const png = getSpriteFrame(getDb()!, id, frame);
+    return png ? c.body(png, 200, { "Content-Type": "image/png" }) : c.json({ error: `No frame ${frame} of sprite ${id}` }, 404);
   });
 
   return app;

@@ -1,4 +1,8 @@
-import { Enum, Param, ScriptVarType, Struct } from "@abextm/cache2/node";
+import { Enum, Param, ScriptVarType, Sprites, Struct } from "@abextm/cache2/node";
+import { encodePng } from "./png.js";
+
+// The decoder paints sprites into the browser's ImageData, which Node lacks; only its fields are read.
+globalThis.ImageData ??= class { constructor(readonly data: Uint8ClampedArray, readonly width: number, readonly height: number) {} } as unknown as typeof ImageData;
 
 /** Strings and numbers as the cache stores them; 64-bit values are written as strings so JSON can carry them. */
 export type Value = string | number;
@@ -23,13 +27,23 @@ export interface ParamRecord {
   defaultValue: Value | null;
 }
 
+export interface SpriteRecord {
+  id: number;
+  name: string | null;
+  width: number;
+  height: number;
+  /** One PNG per frame, each the full width and height with transparent padding. */
+  frames: Uint8Array[];
+}
+
 export interface GameTables {
   enums: EnumRecord[];
   structs: StructRecord[];
   params: ParamRecord[];
+  sprites: SpriteRecord[];
 }
 
-export const EMPTY_TABLES: GameTables = { enums: [], structs: [], params: [] };
+export const EMPTY_TABLES: GameTables = { enums: [], structs: [], params: [], sprites: [] };
 
 /** The decoder knows most type characters by name; a few it has never seen come out as `unknown_<code>`. */
 export function typeName(typeChar: number): string {
@@ -38,7 +52,7 @@ export function typeName(typeChar: number): string {
 
 const toValue = (value: string | number | bigint): Value => (typeof value === "bigint" ? value.toString() : value);
 
-export function buildTables(enums: Enum[], structs: Struct[], params: Param[]): GameTables {
+export function buildTables(enums: Enum[], structs: Struct[], params: Param[], sprites: Sprites[], spriteNames: ReadonlyMap<number, string>): GameTables {
   return {
     enums: enums.map((definition) => ({
       id: definition.id,
@@ -55,5 +69,12 @@ export function buildTables(enums: Enum[], structs: Struct[], params: Param[]): 
       const type = typeName(definition.typeChar);
       return { id: definition.id, type, members: definition.isMembers, defaultValue: type === "string" ? definition.defaultString : definition.defaultInt };
     }),
+    sprites: sprites.map((group) => ({
+      id: group.id,
+      name: spriteNames.get(group.id) ?? null,
+      width: group.width,
+      height: group.height,
+      frames: group.sprites.map((frame) => encodePng(group.width, group.height, frame.asImageData(true).data)),
+    })),
   };
 }

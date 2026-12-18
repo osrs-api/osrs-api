@@ -129,6 +129,24 @@ const TABLES: TableCollection[] = [
       defaultValue: { type: ["string", "number", "null"], description: "Used where an entity sets no value." },
     },
   },
+  {
+    path: "sprites",
+    tag: "Sprites",
+    schema: "Sprite",
+    noun: "sprite",
+    detailDescription: "The size and frame count of a sprite. Fetch the image with `/sprites/{id}/{frame}.png`.",
+    filters: [
+      { name: "name", in: "query", description: "Exact name, case-insensitive.", schema: { type: "string" } },
+      { name: "q", in: "query", description: "Substring of the name, case-insensitive.", schema: { type: "string" } },
+    ],
+    summary: {
+      id: integer,
+      name: { ...nullableString, description: "The cache's name for it, such as `stats_icon,0`; the number is the sprite's position in a numbered series." },
+      width: { ...integer, description: "Pixels. Every frame of a sprite has this size." },
+      height: { ...integer, description: "Pixels." },
+      frames: { ...integer, description: "Number of frames, numbered from 0." },
+    },
+  },
 ];
 
 const SCHEMA_NAME: Record<EntityType, string> = { item: "Item", npc: "Npc", object: "Object" };
@@ -306,6 +324,26 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
       },
     };
   }
+
+  paths["/sprites/{id}/{frame}.png"] = {
+    get: {
+      tags: ["Sprites"],
+      summary: "Get one frame of a sprite as a PNG",
+      description: "The full canvas, with transparent padding. Black pixels in the game's sprites are transparent. The image carries the same `ETag` and cache headers as the data routes, so a page can use this URL as an `<img>` source only when no API key is set.",
+      parameters: [
+        { name: "id", in: "path", required: true, schema: { ...integer, minimum: 0 } },
+        { name: "frame", in: "path", required: true, schema: { ...integer, minimum: 0 } },
+      ],
+      responses: {
+        "200": { description: "A PNG image", content: { "image/png": { schema: { type: "string", format: "binary" } } } },
+        "304": notModified,
+        "400": errorResponse("Invalid id"),
+        "404": errorResponse("No such sprite or frame"),
+        "503": unavailable,
+        ...extraErrors,
+      },
+    },
+  };
 
   return {
     openapi: "3.1.0",

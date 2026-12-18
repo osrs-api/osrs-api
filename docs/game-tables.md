@@ -1,6 +1,6 @@
 # Game tables
 
-The cache holds a lot of data that is not an item, NPC or object. Three kinds of it are served as read-only tables.
+The cache holds a lot of data that is not an item, NPC or object. Enums, structs and params are served as read-only tables, and the interface sprites as images.
 
 ## Enums
 
@@ -21,6 +21,18 @@ A struct is a bag of param values, with no name of its own. Interfaces, quests, 
 `GET /params`, `GET /params/:id`
 
 A param is a typed slot. Its definition says what type of value it holds, whether it is a members param and what the default is. Items, NPCs and objects carry `params` keyed by param id, and so do structs; this is where those ids are explained. Filter the list with `type`.
+
+## Sprites
+
+`GET /sprites`, `GET /sprites/:id`, `GET /sprites/:id/:frame.png`
+
+Sprites are the 2D images the game's interface is drawn from: stat icons, spell icons, map markers, buttons and borders. The list and the detail give the cache's name for the sprite, its size and its number of frames. The image of a frame is a PNG at `/sprites/:id/:frame.png`, with frames numbered from 0. Find sprites by `name` (exact) or `q` (part of the name), for example `/sprites?q=cross`.
+
+- Every frame of a sprite is a PNG of the sprite's full size, with transparent padding, so frames of one sprite line up when stacked. The game treats black pixels as transparent, and so does this API.
+- Names look like `stats_icon,0`: a series of sprites shares a name and the number after the comma is the sprite's place in the series.
+- About 650 sprites are blank placeholders, which the cache stores as an empty image. They come out as fully transparent PNGs.
+- Item icons and model renders are not sprites. They are a separate step, see the README.
+- A browser's `<img>` tag cannot send an `Authorization` header, so with `API_KEY` set an image URL only works from code that adds the header (`fetch`, then a blob URL), or behind a proxy that adds it.
 
 ## Types
 

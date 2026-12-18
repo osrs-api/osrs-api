@@ -22,6 +22,20 @@ export const TABLES_SCHEMA = `
     members INTEGER NOT NULL,
     default_value TEXT NOT NULL
   );
+  CREATE TABLE sprites (
+    id INTEGER PRIMARY KEY,
+    name TEXT,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    frames INTEGER NOT NULL
+  );
+  CREATE INDEX sprites_name ON sprites (name COLLATE NOCASE);
+  CREATE TABLE sprite_frames (
+    sprite_id INTEGER NOT NULL,
+    frame INTEGER NOT NULL,
+    png BLOB NOT NULL,
+    PRIMARY KEY (sprite_id, frame)
+  ) WITHOUT ROWID;
 `;
 
 export function insertTables(db: DatabaseSync, tables: GameTables): void {
@@ -32,6 +46,12 @@ export function insertTables(db: DatabaseSync, tables: GameTables): void {
     insertEnum.run(e.id, e.keyType, e.valueType, JSON.stringify(e.defaultValue), e.entries.length, JSON.stringify(e.entries));
   }
   for (const s of tables.structs) insertStruct.run(s.id, Object.keys(s.params).length, JSON.stringify(s.params));
+  const insertSprite = db.prepare("INSERT INTO sprites (id, name, width, height, frames) VALUES (?, ?, ?, ?, ?)");
+  const insertFrame = db.prepare("INSERT INTO sprite_frames (sprite_id, frame, png) VALUES (?, ?, ?)");
+  for (const s of tables.sprites) {
+    insertSprite.run(s.id, s.name, s.width, s.height, s.frames.length);
+    s.frames.forEach((png, frame) => insertFrame.run(s.id, frame, png));
+  }
   for (const p of tables.params) insertParam.run(p.id, p.type, p.members ? 1 : 0, JSON.stringify(p.defaultValue));
 }
 
@@ -159,4 +179,41 @@ export function listParams(db: DatabaseSync, filters: { type?: string } & Paging
 export function getParam(db: DatabaseSync, id: number): ParamRecordRow | undefined {
   const row = db.prepare("SELECT id, type, members, default_value FROM params WHERE id = ?").get(id);
   return row ? toParam(row) : undefined;
+}
+
+export interface SpriteSummary {
+  id: number;
+  name: string | null;
+  width: number;
+  height: number;
+  frames: number;
+}
+
+const toSprite = (row: Record<string, unknown>): SpriteSummary => ({
+  id: row.id as number,
+  name: row.name as string | null,
+  width: row.width as number,
+  height: row.height as number,
+  frames: row.frames as number,
+});
+
+export function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+export function listSprites(db: DatabaseSync, filters: { name?: string; contains?: string } & Paging): Page<SpriteSummary> {
+  const conditions: string[] = [];
+  const args: string[] = [];
+  if (filters.name !== undefined) (conditions.push("name = ? COLLATE NOCASE"), args.push(filters.name));
+  if (filters.contains !== undefined) (conditions.push("name LIKE ? ESCAPE '\\'"), args.push(`%${escapeLike(filters.contains)}%`));
+  return selectPage(db, "sprites", "id, name, width, height, frames", conditions, args, filters, toSprite);
+}
+
+export function getSprite(db: DatabaseSync, id: number): SpriteSummary | undefined {
+  const row = db.prepare("SELECT id, name, width, height, frames FROM sprites WHERE id = ?").get(id);
+  return row ? toSprite(row) : undefined;
+}
+
+export function getSpriteFrame(db: DatabaseSync, id: number, frame: number): Uint8Array<ArrayBuffer> | undefined {
+  return db.prepare("SELECT png FROM sprite_frames WHERE sprite_id = ? AND frame = ?").get(id, frame)?.png as Uint8Array<ArrayBuffer> | undefined;
 }
