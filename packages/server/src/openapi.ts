@@ -212,6 +212,7 @@ const TABLES: TableCollection[] = [
     filters: [
       { name: "table", in: "query", description: "Only rows of this dbtable id.", schema: { ...integer, minimum: 0 } },
       { name: "name", in: "query", description: "Exact name, case-insensitive.", schema: { type: "string" } },
+      { name: "q", in: "query", description: "Substring of the name, case-insensitive.", schema: { type: "string" } },
     ],
     summary: { id: integer, tableId: integer, name: nullableString, columns: dbColumns },
   },

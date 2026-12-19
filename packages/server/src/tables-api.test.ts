@@ -172,6 +172,9 @@ describe("database tables and rows", () => {
     expect(body.data.map((row: { id: number }) => row.id)).toEqual([100, 101]);
     expect(body.data[0].columns[0].values).toEqual([["Cook's Assistant"]]);
     expect((await get("/dbrows?name=slayer_bats")).body.total).toBe(1);
+    expect((await get("/dbrows?q=YER_BA")).body.total).toBe(1);
+    expect((await get("/dbrows?q=YER_BA&table=0")).body.total).toBe(0);
+    expect((await get("/dbrows?q=%25")).body.total).toBe(0);
     expect((await get("/dbrows/200")).body).toMatchObject({ tableId: 5, columns: [{ values: [[8, 35], [4, 30]] }] });
   });
 

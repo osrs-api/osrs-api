@@ -2084,6 +2084,8 @@ export interface paths {
                     table?: number;
                     /** @description Exact name, case-insensitive. */
                     name?: string;
+                    /** @description Substring of the name, case-insensitive. */
+                    q?: string;
                     limit?: number;
                     offset?: number;
                 };
