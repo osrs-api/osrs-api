@@ -37,7 +37,7 @@ On first start the server downloads the latest complete cache (about 215 MB) and
 
 Interactive docs are at `/docs` and the OpenAPI 3.1 spec at `/openapi.json`. The docs page loads its UI script from jsDelivr (version-pinned and integrity-checked), so it needs internet access in the browser; the spec does not.
 
-Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /enums`, `/structs`, `/params`, `/sprites` and their `/:id`, `GET /sprites/:id/:frame.png`, `GET /items/:id/icon.png`, `GET /revision`, `GET /health`, `GET /docs`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md); enums, structs, params and sprites in [docs/game-tables.md](docs/game-tables.md).
+Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /enums`, `/structs`, `/params`, `/sprites`, `/dbtables`, `/dbrows`, `/quests`, `/spells`, `/prayers`, `/skills`, `/slayer/{masters,tasks,unlocks}` and their `/:id`, `GET /sprites/:id/:frame.png`, `GET /items/:id/icon.png`, `GET /npcs/:id/{image,chathead}.png`, `GET /revision`, `GET /health`, `GET /docs`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md); enums, structs, params and sprites in [docs/game-tables.md](docs/game-tables.md); quests, spells, prayers, skills and slayer in [docs/guides.md](docs/guides.md).
 
 Data responses carry an `ETag` and `Cache-Control: max-age=300` (`public`, or `private` when an API key is set), so browsers and CDNs can reuse them and revalidate with `If-None-Match` for an empty `304`. This saves bandwidth; the server still runs the query to compute the tag.
 
@@ -48,17 +48,17 @@ Data responses carry an `ETag` and `Cache-Control: max-age=300` (`public`, or `p
 - The extracted cache stays in `/data/cache/<id>` (`/data/cache/current` points at it) for the optional icon renderer.
 - Data lives in one SQLite file on the `/data` volume, rebuilt in a few seconds per revision.
 
-### Optional: item icons
+### Optional: item icons and NPC images
 
-Item icons are rendered from cache models by RuneLite's own rasterizer, which needs a JVM, so it is a separate image rather than part of the Node server.
+Item icons, NPC pictures and chatheads are rendered from cache models by RuneLite's own rasterizer, which needs a JVM, so it is a separate image rather than part of the Node server.
 
 ```bash
 docker compose --profile icons run --rm icons
 ```
 
-It reads the cache from the shared `/data` volume and writes 36x32 PNGs to `/data/images/items`. About 32,000 icons take two to three minutes and 1.3 GB of memory at the default `-Xmx1g`. The cache directory must be mounted writable (RuneLite opens the files read-write, but does not modify them).
+It reads the cache from the shared `/data` volume and writes 36x32 item icons to `/data/images/items`, NPC pictures to `/data/images/npcs` and chatheads to `/data/images/chatheads`. A full run (about 32,000 icons, 14,000 NPC pictures and 8,700 chatheads) takes around five minutes and 1.3 GB of memory at the default `-Xmx1g`. The cache directory must be mounted writable (RuneLite opens the files read-write, but does not modify them).
 
-The server serves them at `GET /items/:id/icon.png`. The renderer does not run by itself: run it again after a game update, or new items have no icon and changed ones keep the old picture. Until you do, the server logs a warning after each update check.
+The server serves them at `GET /items/:id/icon.png`, `GET /npcs/:id/image.png` and `GET /npcs/:id/chathead.png`. NPCs are drawn in the first frame of their standing animation; for skeletal animations the renderer reads the game's files itself, using the layouts documented by [rs-map-viewer](https://github.com/dennisdev/rs-map-viewer). The renderer does not run by itself: run it again after a game update, or new things have no picture and changed ones keep the old one. Until you do, the server logs a warning after each update check.
 
 ## Using it from TypeScript
 
@@ -109,9 +109,9 @@ Layout:
 
 1. Items, NPCs and objects, SQLite loading and automatic updates
 2. Typed TypeScript client and React hooks, generated from the OpenAPI spec (built, not yet published to npm)
-3. Game tables (enums, structs, params) and UI sprites (built; the newer `dbtable` and `dbrow` tables are not served yet)
+3. Game tables (enums, structs, params) and UI sprites (built)
 4. Item icons, served from the renderer's output (built)
-5. Quests, spells, prayers, skills and slayer data
+5. Quests, spells, prayers, skills and slayer data (built)
 6. Map terrain and object placements
 
 Out of scope for now: NPC drop tables, max hits, immunities and spawn locations. These are not in the game cache.

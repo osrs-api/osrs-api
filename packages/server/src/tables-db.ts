@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { GameTables, Value } from "./tables.js";
+import type { GuideCollection } from "./guides.js";
+import type { DbColumn, DbRowRecord, DbTableRecord, GameTables, Value } from "./tables.js";
 
 export const TABLES_SCHEMA = `
   CREATE TABLE enums (
@@ -36,6 +37,29 @@ export const TABLES_SCHEMA = `
     png BLOB NOT NULL,
     PRIMARY KEY (sprite_id, frame)
   ) WITHOUT ROWID;
+  CREATE TABLE dbtables (
+    id INTEGER PRIMARY KEY,
+    name TEXT,
+    row_count INTEGER NOT NULL,
+    columns TEXT NOT NULL
+  );
+  CREATE INDEX dbtables_name ON dbtables (name COLLATE NOCASE);
+  CREATE TABLE dbrows (
+    id INTEGER PRIMARY KEY,
+    table_id INTEGER NOT NULL,
+    name TEXT,
+    columns TEXT NOT NULL
+  );
+  CREATE INDEX dbrows_table ON dbrows (table_id);
+  CREATE INDEX dbrows_name ON dbrows (name COLLATE NOCASE);
+  CREATE TABLE guides (
+    collection TEXT NOT NULL,
+    id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    grp TEXT,
+    data TEXT NOT NULL,
+    PRIMARY KEY (collection, id)
+  ) WITHOUT ROWID;
 `;
 
 export function insertTables(db: DatabaseSync, tables: GameTables): void {
@@ -52,6 +76,12 @@ export function insertTables(db: DatabaseSync, tables: GameTables): void {
     insertSprite.run(s.id, s.name, s.width, s.height, s.frames.length);
     s.frames.forEach((png, frame) => insertFrame.run(s.id, frame, png));
   }
+  const insertDbTable = db.prepare("INSERT INTO dbtables (id, name, row_count, columns) VALUES (?, ?, ?, ?)");
+  for (const t of tables.dbtables) insertDbTable.run(t.id, t.name, t.rowCount, JSON.stringify(t.columns));
+  const insertDbRow = db.prepare("INSERT INTO dbrows (id, table_id, name, columns) VALUES (?, ?, ?, ?)");
+  for (const r of tables.dbrows) insertDbRow.run(r.id, r.tableId, r.name, JSON.stringify(r.columns));
+  const insertGuide = db.prepare("INSERT INTO guides (collection, id, name, grp, data) VALUES (?, ?, ?, ?, ?)");
+  for (const g of tables.guides) insertGuide.run(g.collection, g.id, g.name, g.group, JSON.stringify(g.data));
   for (const p of tables.params) insertParam.run(p.id, p.type, p.members ? 1 : 0, JSON.stringify(p.defaultValue));
 }
 
@@ -216,4 +246,64 @@ export function getSprite(db: DatabaseSync, id: number): SpriteSummary | undefin
 
 export function getSpriteFrame(db: DatabaseSync, id: number, frame: number): Uint8Array<ArrayBuffer> | undefined {
   return db.prepare("SELECT png FROM sprite_frames WHERE sprite_id = ? AND frame = ?").get(id, frame)?.png as Uint8Array<ArrayBuffer> | undefined;
+}
+
+export type DbTableSummary = Omit<DbTableRecord, "columns">;
+
+const toDbTableSummary = (row: Record<string, unknown>): DbTableSummary => ({
+  id: row.id as number,
+  name: row.name as string | null,
+  rowCount: row.row_count as number,
+});
+
+export function listDbTables(db: DatabaseSync, filters: { name?: string; contains?: string } & Paging): Page<DbTableSummary> {
+  const conditions: string[] = [];
+  const args: string[] = [];
+  if (filters.name !== undefined) (conditions.push("name = ? COLLATE NOCASE"), args.push(filters.name));
+  if (filters.contains !== undefined) (conditions.push("name LIKE ? ESCAPE '\\'"), args.push(`%${escapeLike(filters.contains)}%`));
+  return selectPage(db, "dbtables", "id, name, row_count", conditions, args, filters, toDbTableSummary);
+}
+
+export function getDbTable(db: DatabaseSync, id: number): DbTableRecord | undefined {
+  const row = db.prepare("SELECT id, name, row_count, columns FROM dbtables WHERE id = ?").get(id);
+  return row ? { ...toDbTableSummary(row), columns: JSON.parse(row.columns as string) as DbColumn[] } : undefined;
+}
+
+const toDbRow = (row: Record<string, unknown>): DbRowRecord => ({
+  id: row.id as number,
+  tableId: row.table_id as number,
+  name: row.name as string | null,
+  columns: JSON.parse(row.columns as string) as DbColumn[],
+});
+
+export function listDbRows(db: DatabaseSync, filters: { table?: number; name?: string } & Paging): Page<DbRowRecord> {
+  const conditions: string[] = [];
+  const args: (string | number)[] = [];
+  if (filters.table !== undefined) (conditions.push("table_id = ?"), args.push(filters.table));
+  if (filters.name !== undefined) (conditions.push("name = ? COLLATE NOCASE"), args.push(filters.name));
+  return selectPage(db, "dbrows", "id, table_id, name, columns", conditions, args, filters, toDbRow);
+}
+
+export function getDbRow(db: DatabaseSync, id: number): DbRowRecord | undefined {
+  const row = db.prepare("SELECT id, table_id, name, columns FROM dbrows WHERE id = ?").get(id);
+  return row ? toDbRow(row) : undefined;
+}
+
+/** The big arrays are left out of lists. */
+const DETAIL_ONLY = ["unlocks", "assignments"];
+
+export function listGuides(db: DatabaseSync, collection: GuideCollection, filters: { name?: string; contains?: string; group?: string } & Paging): Page<object> {
+  const conditions = ["collection = ?"];
+  const args: string[] = [collection];
+  if (filters.name !== undefined) (conditions.push("name = ? COLLATE NOCASE"), args.push(filters.name));
+  if (filters.contains !== undefined) (conditions.push("name LIKE ? ESCAPE '\\'"), args.push(`%${escapeLike(filters.contains)}%`));
+  if (filters.group !== undefined) (conditions.push("grp = ?"), args.push(filters.group));
+  return selectPage(db, "guides", "data", conditions, args, filters, (row) =>
+    Object.fromEntries(Object.entries(JSON.parse(row.data as string) as object).filter(([key]) => !DETAIL_ONLY.includes(key))),
+  );
+}
+
+export function getGuide(db: DatabaseSync, collection: GuideCollection, id: number): object | undefined {
+  const row = db.prepare("SELECT data FROM guides WHERE collection = ? AND id = ?").get(collection, id);
+  return row ? (JSON.parse(row.data as string) as object) : undefined;
 }

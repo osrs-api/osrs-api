@@ -3,7 +3,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createOsrsApi, OsrsApiError } from "@osrs-api/client";
 import { describe, expect, it } from "vitest";
-import { OsrsApiProvider, useEnum, useEnums, useItem, useItems, useNpc, useObject, useParamDefinition, useParamDefinitions, useRevision, useSprite, useSprites, useStruct, useStructs } from "./index.js";
+import { OsrsApiProvider, usePrayers, useQuest, useSkill, useSlayerMaster, useSlayerTasks, useSlayerUnlocks, useSpells, useDbRow, useDbRows, useDbTable, useDbTables, useEnum, useEnums, useItem, useItems, useNpc, useObject, useParamDefinition, useParamDefinitions, useRevision, useSprite, useSprites, useStruct, useStructs } from "./index.js";
 
 function setup(respond: (url: URL) => Response | Promise<Response> = () => Response.json({})) {
   const urls: string[] = [];
@@ -91,6 +91,23 @@ describe("table hooks", () => {
     );
     await waitFor(() => expect(result.current.every((query) => query.isSuccess)).toBe(true));
     expect([...urls].sort()).toEqual(["/enums?keyType=int", "/params?type=string", "/sprites?q=cross", "/structs?param=506"]);
+  });
+
+  it("reach the database table and row routes", async () => {
+    const { wrapper, urls } = setup(() => Response.json({ data: [], total: 0, limit: 50, offset: 0 }));
+    const { result } = renderHook(() => [useDbTable(0), useDbRow(200), useDbTables({ name: "quest" }), useDbRows({ table: 0 })] as const, { wrapper });
+    await waitFor(() => expect(result.current.every((query) => query.isSuccess)).toBe(true));
+    expect([...urls].sort()).toEqual(["/dbrows/200", "/dbrows?table=0", "/dbtables/0", "/dbtables?name=quest"]);
+  });
+
+  it("reach the friendly routes", async () => {
+    const { wrapper, urls } = setup(() => Response.json({ data: [], total: 0, limit: 50, offset: 0 }));
+    const { result } = renderHook(
+      () => [useQuest(1), useSkill(8), useSlayerMaster(1), useSpells({ spellbook: "lunar" }), usePrayers(), useSlayerTasks(), useSlayerUnlocks()] as const,
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.every((query) => query.isSuccess)).toBe(true));
+    expect([...urls].sort()).toEqual(["/prayers", "/quests/1", "/skills/8", "/slayer/masters/1", "/slayer/tasks", "/slayer/unlocks", "/spells?spellbook=lunar"]);
   });
 
   it("wait while an id is unknown", () => {

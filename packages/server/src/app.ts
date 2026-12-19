@@ -6,9 +6,10 @@ import { readFile } from "node:fs/promises";
 import type { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { getEntity, getMeta, getRelations, listEntities, type ListOptions } from "./db.js";
+import { GUIDE_COLLECTIONS, type GuideCollection } from "./guides.js";
 import { buildOpenApi, DOCS_HTML } from "./openapi.js";
 import { rateLimit } from "./security.js";
-import { getEnum, getParam, getSprite, getSpriteFrame, getStruct, listEnums, listParams, listSprites, listStructs, type Page, type Paging } from "./tables-db.js";
+import { getDbRow, getDbTable, getEnum, getGuide, getParam, getSprite, getSpriteFrame, getStruct, listDbRows, listDbTables, listEnums, listGuides, listParams, listSprites, listStructs, type Page, type Paging } from "./tables-db.js";
 import { BASE_KIND, COLLECTIONS, DEFAULT_LIMIT, KINDS, MAX_LIMIT, type EntityKind, type EntityType } from "./model.js";
 
 type Query = Record<string, string | undefined>;
@@ -54,9 +55,15 @@ export interface AppOptions {
   corsOrigin?: string | string[];
   /** Extra fields for /revision, such as when the last update check ran and whether it failed. */
   getUpdateStatus?: () => Record<string, string>;
-  /** Where the icon renderer writes `<item id>.png`; without it every icon is a 404. */
-  iconDir?: string;
+  /** Where the icon renderer writes its PNGs; without it every rendered image is a 404. */
+  imagesDir?: string;
 }
+
+const RENDERED_IMAGES = [
+  { path: "/items/:id/icon.png", directory: "items", what: "icon for item" },
+  { path: "/npcs/:id/image.png", directory: "npcs", what: "image for NPC" },
+  { path: "/npcs/:id/chathead.png", directory: "chatheads", what: "chathead for NPC" },
+];
 
 /** The data only changes when a new revision loads, so a few minutes of staleness is harmless and saves repeat requests. */
 const CACHE_SECONDS = 300;
@@ -68,7 +75,7 @@ const RATE_LIMIT_HEADERS = ["RateLimit-Limit", "RateLimit-Remaining", "RateLimit
 
 /** `getDb` is called per request so a freshly loaded database can replace the old one without a restart. */
 export function createApp(getDb: () => DatabaseSync | undefined = () => undefined, options: AppOptions = {}): Hono {
-  const { apiKeys = [], rateLimitPerMinute = 0, trustProxyHops = 0, corsOrigin = "*", getUpdateStatus, iconDir } = options;
+  const { apiKeys = [], rateLimitPerMinute = 0, trustProxyHops = 0, corsOrigin = "*", getUpdateStatus, imagesDir } = options;
   const app = new Hono();
 
   app.use("*", cors({ origin: corsOrigin, allowMethods: ["GET", "HEAD", "OPTIONS"], allowHeaders: ["Authorization"], exposeHeaders: RATE_LIMIT_HEADERS, maxAge: 86400 }));
@@ -129,15 +136,34 @@ export function createApp(getDb: () => DatabaseSync | undefined = () => undefine
     });
   }
 
-  cached("/items/:id/icon.png", async (c) => {
-    const id = idOf(c);
-    if (id === undefined) return badId(c);
-    const png = iconDir === undefined ? undefined : await readFile(join(iconDir, `${id}.png`)).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== "ENOENT") throw error;
-      return undefined;
+  for (const { path, directory, what } of RENDERED_IMAGES) {
+    cached(path, async (c) => {
+      const id = idOf(c);
+      if (id === undefined) return badId(c);
+      const png = imagesDir === undefined ? undefined : await readFile(join(imagesDir, directory, `${id}.png`)).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+        return undefined;
+      });
+      return png ? c.body(png, 200, { "Content-Type": "image/png" }) : c.json({ error: `No ${what} ${id}` }, 404);
     });
-    return png ? c.body(png, 200, { "Content-Type": "image/png" }) : c.json({ error: `No icon for item ${id}` }, 404);
-  });
+  }
+
+  const groupFilter: Partial<Record<GuideCollection, string>> = { quests: "type", spells: "spellbook", prayers: "book" };
+  for (const collection of GUIDE_COLLECTIONS) {
+    cached(`/${collection}`, (c) => {
+      const query = c.req.query();
+      const paging = parsePaging(query);
+      if (typeof paging === "string") return c.json({ error: paging }, 400);
+      const group = groupFilter[collection];
+      return c.json(pageBody(listGuides(getDb()!, collection, { name: query.name, contains: query.q, group: group && query[group], ...paging }), paging));
+    });
+    cached(`/${collection}/:id`, (c) => {
+      const id = idOf(c);
+      if (id === undefined) return badId(c);
+      const found = getGuide(getDb()!, collection, id);
+      return found ? c.json(found) : c.json({ error: `Nothing with id ${id} in ${collection}` }, 404);
+    });
+  }
 
   cached("/enums", (c) => {
     const paging = parsePaging(c.req.query());
@@ -177,6 +203,34 @@ export function createApp(getDb: () => DatabaseSync | undefined = () => undefine
     if (id === undefined) return badId(c);
     const found = getParam(getDb()!, id);
     return found ? c.json(found) : c.json({ error: `No param with id ${id}` }, 404);
+  });
+
+  cached("/dbtables", (c) => {
+    const query = c.req.query();
+    const paging = parsePaging(query);
+    if (typeof paging === "string") return c.json({ error: paging }, 400);
+    return c.json(pageBody(listDbTables(getDb()!, { name: query.name, contains: query.q, ...paging }), paging));
+  });
+  cached("/dbtables/:id", (c) => {
+    const id = idOf(c);
+    if (id === undefined) return badId(c);
+    const found = getDbTable(getDb()!, id);
+    return found ? c.json(found) : c.json({ error: `No dbtable with id ${id}` }, 404);
+  });
+
+  cached("/dbrows", (c) => {
+    const query = c.req.query();
+    const paging = parsePaging(query);
+    if (typeof paging === "string") return c.json({ error: paging }, 400);
+    const table = parseInteger(query.table, -1, 0, Number.MAX_SAFE_INTEGER);
+    if (table === undefined) return c.json({ error: "table must be a non-negative integer" }, 400);
+    return c.json(pageBody(listDbRows(getDb()!, { ...(query.table !== undefined ? { table } : {}), name: query.name, ...paging }), paging));
+  });
+  cached("/dbrows/:id", (c) => {
+    const id = idOf(c);
+    if (id === undefined) return badId(c);
+    const found = getDbRow(getDb()!, id);
+    return found ? c.json(found) : c.json({ error: `No dbrow with id ${id}` }, 404);
   });
 
   cached("/sprites", (c) => {

@@ -19,5 +19,5 @@ writeDatabase(databasePath, entities, relations, {
 
 const counts = new Map<string, number>();
 for (const { type, kind } of entities) counts.set(`${type}/${kind}`, (counts.get(`${type}/${kind}`) ?? 0) + 1);
-console.log(`Wrote ${databasePath}: ${entities.length} entities, ${relations.length} relations, ${tables.enums.length} enums, ${tables.structs.length} structs, ${tables.params.length} params`);
+console.log(`Wrote ${databasePath}: ${entities.length} entities, ${relations.length} relations, ${tables.enums.length} enums, ${tables.structs.length} structs, ${tables.params.length} params, ${tables.dbtables.length} dbtables, ${tables.dbrows.length} dbrows`);
 for (const [key, count] of [...counts].sort()) console.log(`  ${key.padEnd(22)} ${count}`);

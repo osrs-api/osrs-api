@@ -74,7 +74,147 @@ const pagingParameters: Schema[] = [
   { name: "offset", in: "query", schema: { ...integer, minimum: 0, default: 0 } },
 ];
 
+const dbColumns: Schema = {
+  type: "array",
+  description: "Columns that are set, ordered by `index`.",
+  items: {
+    type: "object",
+    required: ["index", "name", "types", "values"],
+    properties: {
+      index: integer,
+      name: { type: ["string", "null"] },
+      types: { type: "array", items: typeSchema(TYPE_NOTE) },
+      values: { type: "array", description: "Tuples shaped like `types`.", items: { type: "array", items: value } },
+    },
+  },
+};
+
+const text: Schema = { type: "string" };
+const nullableText: Schema = { type: ["string", "null"] };
+const nullableNumber: Schema = { type: ["integer", "null"] };
+const object = (properties: Schema): Schema => ({ type: "object", required: Object.keys(properties), properties });
+const array = (items: Schema): Schema => ({ type: "array", items });
+const namedRef = object({ id: integer, name: nullableText });
+const statLevels = array(object({ stat: namedRef, level: integer }));
+const nameFilters: Schema[] = [
+  { name: "name", in: "query", description: "Exact name, case-insensitive.", schema: text },
+  { name: "q", in: "query", description: "Substring of the name, case-insensitive.", schema: text },
+];
+const oneOf = (name: string, values: string[]): Schema => ({ name, in: "query", schema: { type: "string", enum: values } });
+
+const GUIDES: TableCollection[] = [
+  {
+    path: "quests",
+    tag: "Quests",
+    schema: "Quest",
+    noun: "quest",
+    detailDescription: "A quest or miniquest: its requirements, rewards in experience and where it starts.",
+    filters: [...nameFilters, oneOf("type", ["quest", "miniquest"])],
+    summary: {
+      id: integer,
+      name: text,
+      type: text,
+      members: { type: "boolean" },
+      difficulty: nullableText,
+      length: nullableText,
+      startLocation: nullableText,
+      series: nullableText,
+      questPoints: nullableNumber,
+      releaseDate: { ...nullableText, description: "`YYYY-MM-DD`." },
+      startNpcId: nullableNumber,
+      requiredStats: statLevels,
+      recommendedStats: statLevels,
+      requiredQuests: array(namedRef),
+      requiredQuestPoints: nullableNumber,
+      requiredCombatLevel: nullableNumber,
+      xpRewards: array(object({ stat: namedRef, xp: { type: "number" } })),
+    },
+  },
+  {
+    path: "spells",
+    tag: "Spells",
+    schema: "Spell",
+    noun: "spell",
+    detailDescription: "A spell, with the runes and any staff one cast needs in `items`. The id is that of the hidden item that holds the spell.",
+    filters: [...nameFilters, oneOf("spellbook", ["standard", "ancient", "lunar", "arceuus"])],
+    summary: { id: integer, name: text, spellbook: text, level: nullableNumber, description: nullableText, spriteId: nullableNumber, items: array(object({ id: integer, name: nullableText, quantity: integer })) },
+  },
+  {
+    path: "prayers",
+    tag: "Prayers",
+    schema: "Prayer",
+    noun: "prayer",
+    detailDescription: "A prayer. `book` is null for prayers in neither prayer book, such as ones that replace a standard prayer once unlocked.",
+    filters: [...nameFilters, oneOf("book", ["standard", "ruinous"])],
+    summary: { id: integer, name: text, book: nullableText, level: nullableNumber, description: nullableText, spriteId: nullableNumber },
+  },
+  {
+    path: "skills",
+    tag: "Skills",
+    schema: "Skill",
+    noun: "skill",
+    detailDescription: "A skill and everything its skill guide says each level unlocks. The id is the stat id.",
+    filters: nameFilters,
+    summary: { id: integer, name: text, spriteId: nullableNumber },
+    detail: { unlocks: array(object({ level: { ...nullableNumber, description: "Null for general information about the skill." }, text: nullableText, section: nullableText, members: { type: "boolean" }, icon: { anyOf: [namedRef, { type: "null" }] } })) },
+  },
+  {
+    path: "slayer/masters",
+    tag: "Slayer masters",
+    schema: "SlayerMaster",
+    noun: "slayer master",
+    detailDescription: "A slayer master and the tasks they can assign. A task's chance is its `weight` out of the weights of the tasks you qualify for.",
+    filters: nameFilters,
+    summary: { id: integer, name: text },
+    detail: { assignments: array(object({ task: namedRef, weight: nullableNumber, minAmount: nullableNumber, maxAmount: nullableNumber })) },
+  },
+  {
+    path: "slayer/tasks",
+    tag: "Slayer tasks",
+    schema: "SlayerTask",
+    noun: "slayer task",
+    detailDescription: "Something that can be assigned, and what you need for it.",
+    filters: nameFilters,
+    summary: { id: integer, name: text, minCombatLevel: nullableNumber, requiredStats: statLevels },
+  },
+  {
+    path: "slayer/unlocks",
+    tag: "Slayer unlocks",
+    schema: "SlayerUnlock",
+    noun: "slayer unlock",
+    detailDescription: "A reward bought with slayer points.",
+    filters: nameFilters,
+    summary: { id: integer, name: text, description: nullableText, cost: nullableNumber, icon: { anyOf: [namedRef, { type: "null" }] } },
+  },
+];
+
 const TABLES: TableCollection[] = [
+  ...GUIDES,
+  {
+    path: "dbtables",
+    tag: "DB tables",
+    schema: "DbTable",
+    noun: "database table",
+    detailDescription: "A table of the game's internal database, such as `quest` or `slayer_task`. Column `values` are the defaults for rows that leave the column unset.",
+    filters: [
+      { name: "name", in: "query", description: "Exact name, case-insensitive.", schema: { type: "string" } },
+      { name: "q", in: "query", description: "Substring of the name, case-insensitive.", schema: { type: "string" } },
+    ],
+    summary: { id: integer, name: nullableString, rowCount: integer },
+    detail: { columns: dbColumns },
+  },
+  {
+    path: "dbrows",
+    tag: "DB rows",
+    schema: "DbRow",
+    noun: "database row",
+    detailDescription: "One row of a database table. A value of type `dbRow` is the id of another row.",
+    filters: [
+      { name: "table", in: "query", description: "Only rows of this dbtable id.", schema: { ...integer, minimum: 0 } },
+      { name: "name", in: "query", description: "Exact name, case-insensitive.", schema: { type: "string" } },
+    ],
+    summary: { id: integer, tableId: integer, name: nullableString, columns: dbColumns },
+  },
   {
     path: "enums",
     tag: "Enums",
@@ -326,22 +466,29 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
     };
   }
 
-  paths["/items/{id}/icon.png"] = {
-    get: {
-      tags: ["Items"],
-      summary: "Get an item's inventory icon as a PNG",
-      description: "36x32 pixels. Icons are made by the optional icon renderer, so this is a 404 on a server where it has not been run, and for items added since it last ran. A page can use this URL as an `<img>` source only when no API key is set.",
-      parameters: [{ name: "id", in: "path", required: true, schema: { ...integer, minimum: 0 } }],
-      responses: {
-        "200": { description: "A PNG image", content: { "image/png": { schema: { type: "string", format: "binary" } } } },
-        "304": notModified,
-        "400": errorResponse("Invalid id"),
-        "404": errorResponse("No icon for this item"),
-        "503": unavailable,
-        ...extraErrors,
+  const renderedImages = [
+    { path: "/items/{id}/icon.png", tag: "Items", summary: "Get an item's inventory icon as a PNG", size: "36x32 pixels.", missing: "No icon for this item" },
+    { path: "/npcs/{id}/image.png", tag: "NPCs", summary: "Get a picture of an NPC as a PNG", size: "The whole body seen from the front, cropped to the model, at most 384 pixels a side.", missing: "No image for this NPC" },
+    { path: "/npcs/{id}/chathead.png", tag: "NPCs", summary: "Get an NPC's dialogue chathead as a PNG", size: "Cropped to the model, at most 384 pixels a side. Only NPCs that can talk have one.", missing: "No chathead for this NPC" },
+  ];
+  for (const { path, tag, summary, size, missing } of renderedImages) {
+    paths[path] = {
+      get: {
+        tags: [tag],
+        summary,
+        description: `${size} These images are made by the optional icon renderer, so this is a 404 on a server where it has not been run, and for things added since it last ran. A page can use this URL as an \`<img>\` source only when no API key is set.`,
+        parameters: [{ name: "id", in: "path", required: true, schema: { ...integer, minimum: 0 } }],
+        responses: {
+          "200": { description: "A PNG image", content: { "image/png": { schema: { type: "string", format: "binary" } } } },
+          "304": notModified,
+          "400": errorResponse("Invalid id"),
+          "404": errorResponse(missing),
+          "503": unavailable,
+          ...extraErrors,
+        },
       },
-    },
-  };
+    };
+  }
 
   paths["/sprites/{id}/{frame}.png"] = {
     get: {

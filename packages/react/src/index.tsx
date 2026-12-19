@@ -17,6 +17,33 @@ import type {
   ParamList,
   ParamListParams,
   Revision,
+  DbRow,
+  DbRowList,
+  DbRowListParams,
+  DbTableDetail,
+  DbTableList,
+  DbTableListParams,
+  Quest,
+  QuestList,
+  QuestListParams,
+  Spell,
+  SpellList,
+  SpellListParams,
+  Prayer,
+  PrayerList,
+  PrayerListParams,
+  SkillDetail,
+  SkillList,
+  SkillListParams,
+  SlayerMasterDetail,
+  SlayerMasterList,
+  SlayerMasterListParams,
+  SlayerTask,
+  SlayerTaskList,
+  SlayerTaskListParams,
+  SlayerUnlock,
+  SlayerUnlockList,
+  SlayerUnlockListParams,
   Sprite,
   SpriteList,
   SpriteListParams,
@@ -25,7 +52,7 @@ import type {
   StructListParams,
 } from "@osrs-api/client";
 
-export type { EnumListParams, ListParams, OsrsApi, ParamListParams, SpriteListParams, StructListParams } from "@osrs-api/client";
+export type { QuestListParams, SpellListParams, PrayerListParams, SkillListParams, SlayerMasterListParams, SlayerTaskListParams, SlayerUnlockListParams, DbRowListParams, DbTableListParams, EnumListParams, ListParams, OsrsApi, ParamListParams, SpriteListParams, StructListParams } from "@osrs-api/client";
 
 /** Game data changes about weekly and the server lets clients keep it for 5 minutes, so do not refetch sooner. */
 const STALE_MS = 5 * 60 * 1000;
@@ -119,6 +146,60 @@ export const useStructs = (params?: StructListParams, options?: QueryOptions<Str
 
 export const useParamDefinitions = (params?: ParamListParams, options?: QueryOptions<ParamList>) =>
   useList("params", params, (api, p, signal) => api.params.list(p, { signal }), options);
+
+export const useDbTable = (id: number | undefined, options?: QueryOptions<DbTableDetail>) =>
+  useGet("dbtables", id, (api, i, signal) => api.dbtables.get(i, { signal }), options);
+
+export const useDbRow = (id: number | undefined, options?: QueryOptions<DbRow>) =>
+  useGet("dbrows", id, (api, i, signal) => api.dbrows.get(i, { signal }), options);
+
+export const useDbTables = (params?: DbTableListParams, options?: QueryOptions<DbTableList>) =>
+  useList("dbtables", params, (api, p, signal) => api.dbtables.list(p, { signal }), options);
+
+export const useDbRows = (params?: DbRowListParams, options?: QueryOptions<DbRowList>) =>
+  useList("dbrows", params, (api, p, signal) => api.dbrows.list(p, { signal }), options);
+
+export const useQuest = (id: number | undefined, options?: QueryOptions<Quest>) =>
+  useGet("quests", id, (api, i, signal) => api.quests.get(i, { signal }), options);
+
+export const useQuests = (params?: QuestListParams, options?: QueryOptions<QuestList>) =>
+  useList("quests", params, (api, p, signal) => api.quests.list(p, { signal }), options);
+
+export const useSpell = (id: number | undefined, options?: QueryOptions<Spell>) =>
+  useGet("spells", id, (api, i, signal) => api.spells.get(i, { signal }), options);
+
+export const useSpells = (params?: SpellListParams, options?: QueryOptions<SpellList>) =>
+  useList("spells", params, (api, p, signal) => api.spells.list(p, { signal }), options);
+
+export const usePrayer = (id: number | undefined, options?: QueryOptions<Prayer>) =>
+  useGet("prayers", id, (api, i, signal) => api.prayers.get(i, { signal }), options);
+
+export const usePrayers = (params?: PrayerListParams, options?: QueryOptions<PrayerList>) =>
+  useList("prayers", params, (api, p, signal) => api.prayers.list(p, { signal }), options);
+
+export const useSkill = (id: number | undefined, options?: QueryOptions<SkillDetail>) =>
+  useGet("skills", id, (api, i, signal) => api.skills.get(i, { signal }), options);
+
+export const useSkills = (params?: SkillListParams, options?: QueryOptions<SkillList>) =>
+  useList("skills", params, (api, p, signal) => api.skills.list(p, { signal }), options);
+
+export const useSlayerMaster = (id: number | undefined, options?: QueryOptions<SlayerMasterDetail>) =>
+  useGet("slayer/masters", id, (api, i, signal) => api.slayer.masters.get(i, { signal }), options);
+
+export const useSlayerMasters = (params?: SlayerMasterListParams, options?: QueryOptions<SlayerMasterList>) =>
+  useList("slayer/masters", params, (api, p, signal) => api.slayer.masters.list(p, { signal }), options);
+
+export const useSlayerTask = (id: number | undefined, options?: QueryOptions<SlayerTask>) =>
+  useGet("slayer/tasks", id, (api, i, signal) => api.slayer.tasks.get(i, { signal }), options);
+
+export const useSlayerTasks = (params?: SlayerTaskListParams, options?: QueryOptions<SlayerTaskList>) =>
+  useList("slayer/tasks", params, (api, p, signal) => api.slayer.tasks.list(p, { signal }), options);
+
+export const useSlayerUnlock = (id: number | undefined, options?: QueryOptions<SlayerUnlock>) =>
+  useGet("slayer/unlocks", id, (api, i, signal) => api.slayer.unlocks.get(i, { signal }), options);
+
+export const useSlayerUnlocks = (params?: SlayerUnlockListParams, options?: QueryOptions<SlayerUnlockList>) =>
+  useList("slayer/unlocks", params, (api, p, signal) => api.slayer.unlocks.list(p, { signal }), options);
 
 export const useSprites = (params?: SpriteListParams, options?: QueryOptions<SpriteList>) =>
   useList("sprites", params, (api, p, signal) => api.sprites.list(p, { signal }), options);

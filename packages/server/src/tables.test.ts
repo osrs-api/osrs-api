@@ -1,7 +1,7 @@
 import type { Enum, Param, Sprites, Struct } from "@abextm/cache2/node";
 import { describe, expect, it } from "vitest";
 import { inflateSync } from "node:zlib";
-import { buildTables, typeName } from "./tables.js";
+import { buildDbTables, buildTables, typeName } from "./tables.js";
 
 const enumDefinition = (fields: object) =>
   ({ id: 1, keyTypeChar: 105, valueTypeChar: 115, defaultValue: "", map: new Map(), ...fields }) as unknown as Enum;
@@ -74,5 +74,17 @@ describe("buildTables sprites", () => {
   it("leaves the name empty when the cache has none", () => {
     const { sprites } = buildTables([], [], [], [group({ id: 5, sprites: [frame(new Array(8).fill(0))] })], new Map());
     expect(sprites[0]!.name).toBeNull();
+  });
+});
+
+describe("buildDbTables", () => {
+  it("names columns, groups values into tuples and counts rows", () => {
+    const table = { id: 0, types: [[0], undefined, [0, 0]], defaultValues: [] };
+    const row = { id: 7, table: 0, types: [undefined, undefined, [0, 0]], values: [undefined, undefined, [8, 35, 4, 30]] };
+    const names = new Map([[0, { name: "quest", files: new Map([[2, "requirement_stats"]]) }]]);
+    const { dbtables, dbrows } = buildDbTables([table] as never, [row] as never, names, new Map());
+    expect(dbtables[0]).toMatchObject({ name: "quest", rowCount: 1 });
+    expect(dbtables[0]!.columns.map((column) => column.index)).toEqual([0, 2]);
+    expect(dbrows[0]!.columns).toEqual([{ index: 2, name: "requirement_stats", types: ["int", "int"], values: [[8, 35], [4, 30]] }]);
   });
 });

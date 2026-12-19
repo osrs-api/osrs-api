@@ -70,6 +70,23 @@ describe("the client against the real server code", () => {
     await expect(api.sprites.png(1, 9)).rejects.toMatchObject({ status: 404 });
   });
 
+  it("reads database tables and their rows", async () => {
+    expect((await api.dbtables.list({ name: "quest" })).data).toEqual([{ id: 0, name: "quest", rowCount: 2 }]);
+    expect((await api.dbtables.get(0)).columns).toHaveLength(1);
+    expect((await api.dbrows.list({ table: 5 })).data.map((row) => row.id)).toEqual([200]);
+    expect((await api.dbrows.get(200)).columns[0]!.values).toEqual([[8, 35], [4, 30]]);
+  });
+
+  it("reads the friendly views", async () => {
+    expect((await api.quests.list({ type: "quest" })).total).toBe(1);
+    expect((await api.spells.get(3273)).name).toBe("Wind Strike");
+    expect((await api.prayers.list()).total).toBe(0);
+    expect((await api.skills.get(0)).unlocks).toHaveLength(1);
+    expect((await api.slayer.masters.get(1)).name).toBe("Turael");
+    await expect(api.slayer.tasks.get(1)).rejects.toMatchObject({ status: 404 });
+    expect((await api.slayer.unlocks.list()).data).toEqual([]);
+  });
+
   it("reports the revision", async () => {
     expect(await api.revision()).toMatchObject({ cacheId: "2807", build: "243" });
   });
