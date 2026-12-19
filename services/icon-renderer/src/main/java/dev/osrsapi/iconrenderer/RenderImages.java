@@ -159,6 +159,11 @@ public final class RenderImages
 			});
 			System.out.printf("Rendered %d NPC images and %d chatheads in %ds%n", bodies.get(), chatheads.get(),
 				(System.currentTimeMillis() - npcStart) / 1000);
+			if (npcRenderer.unreadableAnimations() > 0)
+			{
+				System.out.println(npcRenderer.unreadableAnimations()
+					+ " NPCs kept their default pose: their skeletal animation could not be read");
+			}
 			if (!failedNpcs.isEmpty())
 			{
 				System.out.println("Failed NPCs: " + failedNpcs);

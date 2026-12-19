@@ -8,6 +8,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import dev.osrsapi.iconrenderer.SkeletalPose;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.runelite.cache.ConfigType;
 import net.runelite.cache.IndexType;
 import net.runelite.cache.definitions.FrameDefinition;
@@ -46,6 +48,8 @@ public final class NpcImageRenderer
 	private final Method light;
 	/** Each of these archives holds thousands of files and takes long to unpack, so each is unpacked only once. */
 	private final Map<Integer, ArchiveFiles> frameArchives = new HashMap<>();
+	private final Map<Integer, ArchiveFiles> skeletalArchives = new HashMap<>();
+	private final AtomicInteger unreadableAnimations = new AtomicInteger();
 	private ArchiveFiles sequences;
 	private int sequencesRevision;
 
@@ -60,6 +64,12 @@ public final class NpcImageRenderer
 		light = ItemSpriteFactory.class.getDeclaredMethod("light", ModelDefinition.class,
 			int.class, int.class, int.class, int.class, int.class);
 		light.setAccessible(true);
+	}
+
+	/** How many NPCs kept the model's rest pose because their skeletal animation could not be read. */
+	public int unreadableAnimations()
+	{
+		return unreadableAnimations.get();
 	}
 
 	/** The NPC in the first frame of its standing animation, or null when it has nothing to draw. */
@@ -101,15 +111,13 @@ public final class NpcImageRenderer
 		return model;
 	}
 
-	/** Skeletal (animaya) animations are not supported by the cache library, so those NPCs keep the model's rest pose. */
 	private void pose(ModelDefinition model, int sequenceId) throws IOException
 	{
-		if (sequenceId < 0 || model.getVertexGroups() == null)
+		if (sequenceId < 0)
 		{
 			return;
 		}
 		SequenceDefinition sequence;
-		byte[] data;
 		synchronized (storeLock)
 		{
 			if (sequences == null)
@@ -120,19 +128,58 @@ public final class NpcImageRenderer
 			}
 			sequence = new SequenceLoader().configureForRevision(sequencesRevision)
 				.load(sequenceId, sequences.findFile(sequenceId).getContents());
-			if (sequence.frameIDs == null || sequence.frameIDs.length == 0)
-			{
-				return;
-			}
-			int frameArchiveId = sequence.frameIDs[0] >> 16;
-			ArchiveFiles frames = frameArchives.get(frameArchiveId);
-			if (frames == null)
-			{
-				frames = files(store.getIndex(IndexType.ANIMATIONS).getArchive(frameArchiveId));
-				frameArchives.put(frameArchiveId, frames);
-			}
-			data = frames.findFile(sequence.frameIDs[0] & 0xffff).getContents();
 		}
+		if (sequence.frameIDs != null && sequence.frameIDs.length > 0)
+		{
+			if (model.getVertexGroups() != null)
+			{
+				poseWithFrame(model, sequence.frameIDs[0]);
+			}
+		}
+		else if (sequence.animMayaID >= 0)
+		{
+			poseWithSkeleton(model, sequence);
+		}
+	}
+
+	private void poseWithSkeleton(ModelDefinition model, SequenceDefinition sequence)
+	{
+		try
+		{
+			byte[] animation = animationFile(skeletalArchives, SkeletalPose.ANIMATION_INDEX, sequence.animMayaID);
+			byte[] skeleton;
+			synchronized (storeLock)
+			{
+				Archive archive = store.getIndex(IndexType.SKELETONS).getArchive(SkeletalPose.skeletonId(animation));
+				skeleton = archive.decompress(store.getStorage().loadArchive(archive));
+			}
+			SkeletalPose.apply(model, skeleton, animation, sequence.animMayaStart);
+		}
+		// A game update can change these undocumented files; a rest pose is better than no picture.
+		catch (IOException | RuntimeException e)
+		{
+			unreadableAnimations.incrementAndGet();
+		}
+	}
+
+	/** {@code id} holds the archive in its upper half and the file in its lower one. */
+	private byte[] animationFile(Map<Integer, ArchiveFiles> unpacked, int index, int id) throws IOException
+	{
+		synchronized (storeLock)
+		{
+			ArchiveFiles files = unpacked.get(id >> 16);
+			if (files == null)
+			{
+				files = files(store.findIndex(index).getArchive(id >> 16));
+				unpacked.put(id >> 16, files);
+			}
+			return files.findFile(id & 0xffff).getContents();
+		}
+	}
+
+	private void poseWithFrame(ModelDefinition model, int frameId) throws IOException
+	{
+		byte[] data = animationFile(frameArchives, IndexType.ANIMATIONS.getNumber(), frameId);
 		int framemapId = (data[0] & 0xff) << 8 | data[1] & 0xff;
 		FramemapDefinition framemap;
 		synchronized (storeLock)
@@ -140,7 +187,7 @@ public final class NpcImageRenderer
 			Archive archive = store.getIndex(IndexType.SKELETONS).getArchive(framemapId);
 			framemap = new FramemapLoader().load(framemapId, archive.decompress(store.getStorage().loadArchive(archive)));
 		}
-		FrameDefinition frame = new FrameLoader().load(framemap, sequence.frameIDs[0], data);
+		FrameDefinition frame = new FrameLoader().load(framemap, frameId, data);
 
 		// ModelDefinition keeps the animation origin in static fields, so only one model can be posed at a time.
 		synchronized (ModelDefinition.class)
@@ -168,6 +215,8 @@ public final class NpcImageRenderer
 		ModelDefinition m = new ModelDefinition();
 		m.id = ids[0]; m.vertexCount = v; m.faceCount = f; m.numTextureFaces = t;
 		m.vertexX = new int[v]; m.vertexY = new int[v]; m.vertexZ = new int[v];
+		m.animayaGroups = new int[v][];
+		m.animayaScales = new int[v][];
 		m.faceIndices1 = new int[f]; m.faceIndices2 = new int[f]; m.faceIndices3 = new int[f];
 		m.faceColors = new short[f]; m.faceRenderTypes = new byte[f]; m.faceRenderPriorities = new byte[f];
 		m.faceTransparencies = new byte[f]; m.faceTextures = new short[f]; m.textureCoords = new byte[f];
@@ -178,6 +227,11 @@ public final class NpcImageRenderer
 			System.arraycopy(p.vertexX, 0, m.vertexX, v, p.vertexCount);
 			System.arraycopy(p.vertexY, 0, m.vertexY, v, p.vertexCount);
 			System.arraycopy(p.vertexZ, 0, m.vertexZ, v, p.vertexCount);
+			if (p.animayaGroups != null)
+			{
+				System.arraycopy(p.animayaGroups, 0, m.animayaGroups, v, p.vertexCount);
+				System.arraycopy(p.animayaScales, 0, m.animayaScales, v, p.vertexCount);
+			}
 			for (int i = 0; i < p.faceCount; i++) {
 				m.faceIndices1[f + i] = p.faceIndices1[i] + v;
 				m.faceIndices2[f + i] = p.faceIndices2[i] + v;

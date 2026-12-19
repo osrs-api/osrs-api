@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-19
+### Added
+- NPCs with skeletal animations are now drawn in their idle pose instead of the model's rest pose. Run the renderer again to replace their pictures.
+
 ## [0.14.1] - 2026-12-19
 ### Fixed
 - NPC pictures showed the model's rest pose, often a T-pose, instead of the standing animation. Run the renderer again to replace them.

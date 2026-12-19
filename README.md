@@ -58,7 +58,7 @@ docker compose --profile icons run --rm icons
 
 It reads the cache from the shared `/data` volume and writes 36x32 item icons to `/data/images/items`, NPC pictures to `/data/images/npcs` and chatheads to `/data/images/chatheads`. A full run (about 32,000 icons, 14,000 NPC pictures and 8,700 chatheads) takes around five minutes and 1.3 GB of memory at the default `-Xmx1g`. The cache directory must be mounted writable (RuneLite opens the files read-write, but does not modify them).
 
-The server serves them at `GET /items/:id/icon.png`, `GET /npcs/:id/image.png` and `GET /npcs/:id/chathead.png`. NPCs are drawn in the first frame of their standing animation; those with skeletal animations keep the model's rest pose. The renderer does not run by itself: run it again after a game update, or new things have no picture and changed ones keep the old one. Until you do, the server logs a warning after each update check.
+The server serves them at `GET /items/:id/icon.png`, `GET /npcs/:id/image.png` and `GET /npcs/:id/chathead.png`. NPCs are drawn in the first frame of their standing animation; for skeletal animations the renderer reads the game's files itself, using the layouts documented by [rs-map-viewer](https://github.com/dennisdev/rs-map-viewer). The renderer does not run by itself: run it again after a game update, or new things have no picture and changed ones keep the old one. Until you do, the server logs a warning after each update check.
 
 ## Using it from TypeScript
 
