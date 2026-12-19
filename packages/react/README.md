@@ -38,6 +38,7 @@ function Whip() {
 | `useEnums(filters?)`, `useStructs(filters?)`, `useParamDefinitions(filters?)`, `useSprites(filters?)` | A page of each, with that collection's filters |
 | `useDbTable(id)`, `useDbRow(id)`, `useDbTables(filters?)`, `useDbRows(filters?)` | Database tables and rows |
 | `useQuest(id)`, `useSpell(id)`, `usePrayer(id)`, `useSkill(id)`, `useSlayerMaster(id)`, `useSlayerTask(id)`, `useSlayerUnlock(id)` and the plural forms | Quests, spells, prayers, skills and slayer |
+| `useMapRegion(id)`, `useMapRegions(page?)`, `useMapTerrain(id, plane?)`, `useMapLocations(id, plane?)`, `useObjectLocations(id, page?)` | Map regions, their ground and placed objects, and where an object stands |
 | `useRevision()` | Which game cache the data came from and how the last update went |
 | `useOsrsApi()` | The client from the provider, for anything the hooks do not cover |
 
