@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-19
+### Fixed
+- NPC pictures showed the model's rest pose, often a T-pose, instead of the standing animation. Run the renderer again to replace them.
+
 ## [0.14.0] - 2026-12-19
 ### Added
 - The icon renderer also draws NPC pictures and chatheads, served at `/npcs/:id/image.png` and `/npcs/:id/chathead.png`, with client methods. Run the renderer again after upgrading; a custom command now takes `/data/images` rather than `/data/images/items`.

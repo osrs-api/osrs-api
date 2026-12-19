@@ -104,7 +104,7 @@ public final class NpcImageRenderer
 	/** Skeletal (animaya) animations are not supported by the cache library, so those NPCs keep the model's rest pose. */
 	private void pose(ModelDefinition model, int sequenceId) throws IOException
 	{
-		if (sequenceId < 0 || model.packedVertexGroups == null)
+		if (sequenceId < 0 || model.getVertexGroups() == null)
 		{
 			return;
 		}
@@ -142,7 +142,6 @@ public final class NpcImageRenderer
 		}
 		FrameDefinition frame = new FrameLoader().load(framemap, sequence.frameIDs[0], data);
 
-		model.computeAnimationTables();
 		// ModelDefinition keeps the animation origin in static fields, so only one model can be posed at a time.
 		synchronized (ModelDefinition.class)
 		{
@@ -168,7 +167,7 @@ public final class NpcImageRenderer
 		for (ModelDefinition p : parts) { v += p.vertexCount; f += p.faceCount; t += p.numTextureFaces; }
 		ModelDefinition m = new ModelDefinition();
 		m.id = ids[0]; m.vertexCount = v; m.faceCount = f; m.numTextureFaces = t;
-		m.vertexX = new int[v]; m.vertexY = new int[v]; m.vertexZ = new int[v]; m.packedVertexGroups = new int[v];
+		m.vertexX = new int[v]; m.vertexY = new int[v]; m.vertexZ = new int[v];
 		m.faceIndices1 = new int[f]; m.faceIndices2 = new int[f]; m.faceIndices3 = new int[f];
 		m.faceColors = new short[f]; m.faceRenderTypes = new byte[f]; m.faceRenderPriorities = new byte[f];
 		m.faceTransparencies = new byte[f]; m.faceTextures = new short[f]; m.textureCoords = new byte[f];
@@ -179,7 +178,6 @@ public final class NpcImageRenderer
 			System.arraycopy(p.vertexX, 0, m.vertexX, v, p.vertexCount);
 			System.arraycopy(p.vertexY, 0, m.vertexY, v, p.vertexCount);
 			System.arraycopy(p.vertexZ, 0, m.vertexZ, v, p.vertexCount);
-			if (p.packedVertexGroups != null) System.arraycopy(p.packedVertexGroups, 0, m.packedVertexGroups, v, p.vertexCount);
 			for (int i = 0; i < p.faceCount; i++) {
 				m.faceIndices1[f + i] = p.faceIndices1[i] + v;
 				m.faceIndices2[f + i] = p.faceIndices2[i] + v;
@@ -199,8 +197,34 @@ public final class NpcImageRenderer
 			}
 			v += p.vertexCount; f += p.faceCount; t += p.numTextureFaces;
 		}
+		m.setVertexGroups(mergedVertexGroups(parts));
 		return m;
 	}
+	/** ModelLoader has already sorted each part's vertices into the groups that animations move. */
+	private static int[][] mergedVertexGroups(List<ModelDefinition> parts)
+	{
+		List<List<Integer>> groups = new ArrayList<>();
+		int offset = 0;
+		for (ModelDefinition part : parts)
+		{
+			int[][] partGroups = part.getVertexGroups();
+			for (int group = 0; partGroups != null && group < partGroups.length; group++)
+			{
+				if (group == groups.size())
+				{
+					groups.add(new ArrayList<>());
+				}
+				for (int vertex : partGroups[group])
+				{
+					groups.get(group).add(vertex + offset);
+				}
+			}
+			offset += part.vertexCount;
+		}
+		return groups.isEmpty() ? null
+			: groups.stream().map(group -> group.stream().mapToInt(Integer::intValue).toArray()).toArray(int[][]::new);
+	}
+
 	/** The rasterizer's buffers are sized for player-like models; the largest bosses have more faces than that. */
 	private static void widen(Model model)
 	{
