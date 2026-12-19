@@ -48,7 +48,7 @@ A few type characters the decoder has no name for come out as `unknown_<code>`.
 
 ## Database tables
 
-The newer game data, such as quests, slayer tasks and skill unlocks, lives in database tables. `GET /dbtables` lists them (filter by `name` or `q`), and `GET /dbtables/:id` shows a table's columns. `GET /dbrows?table=<id>` returns its rows in full; `GET /dbrows/:id` returns one.
+The newer game data, such as quests, slayer tasks and skill unlocks, lives in database tables. `GET /dbtables` lists them (filter by `name` or `q`), and `GET /dbtables/:id` shows a table's columns. `GET /dbrows?table=<id>` returns its rows in full (also filtered by `name` or `q`); `GET /dbrows/:id` returns one.
 
 ```bash
 curl 'localhost:3000/dbtables?name=quest'

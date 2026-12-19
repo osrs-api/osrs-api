@@ -291,11 +291,12 @@ const toDbRow = (row: Record<string, unknown>): DbRowRecord => ({
   columns: JSON.parse(row.columns as string) as DbColumn[],
 });
 
-export function listDbRows(db: DatabaseSync, filters: { table?: number; name?: string } & Paging): Page<DbRowRecord> {
+export function listDbRows(db: DatabaseSync, filters: { table?: number; name?: string; contains?: string } & Paging): Page<DbRowRecord> {
   const conditions: string[] = [];
   const args: (string | number)[] = [];
   if (filters.table !== undefined) (conditions.push("table_id = ?"), args.push(filters.table));
   if (filters.name !== undefined) (conditions.push("name = ? COLLATE NOCASE"), args.push(filters.name));
+  if (filters.contains !== undefined) (conditions.push("name LIKE ? ESCAPE '\\'"), args.push(`%${escapeLike(filters.contains)}%`));
   return selectPage(db, "dbrows", "id, table_id, name, columns", conditions, args, filters, toDbRow);
 }
 

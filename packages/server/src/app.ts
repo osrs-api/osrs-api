@@ -272,7 +272,7 @@ export function createApp(getDb: () => DatabaseSync | undefined = () => undefine
     if (typeof paging === "string") return c.json({ error: paging }, 400);
     const table = parseInteger(query.table, -1, 0, Number.MAX_SAFE_INTEGER);
     if (table === undefined) return c.json({ error: "table must be a non-negative integer" }, 400);
-    return c.json(pageBody(listDbRows(getDb()!, { ...(query.table !== undefined ? { table } : {}), name: query.name, ...paging }), paging));
+    return c.json(pageBody(listDbRows(getDb()!, { ...(query.table !== undefined ? { table } : {}), name: query.name, contains: query.q, ...paging }), paging));
   });
   cached("/dbrows/:id", (c) => {
     const id = idOf(c);

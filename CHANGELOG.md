@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-19
+### Added
+- Search database rows by part of their name with `/dbrows?q=`.
+
 ## [0.16.2] - 2026-12-19
 ### Changed
 - The README says the client and React hooks are published to npm.
