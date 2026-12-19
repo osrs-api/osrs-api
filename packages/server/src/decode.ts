@@ -1,8 +1,9 @@
-import type { GameValID } from "@abextm/cache2";
+import type { ArchiveData, GameValID } from "@abextm/cache2";
 import { DBRow, DBTable, Enum, GameVal, Item, loadCache, NPC, Obj, Param, Sprites, Struct } from "@abextm/cache2/node";
 import type { Entity, Relation } from "./model.js";
 import { buildGuides } from "./guides.js";
-import { buildDbTables, buildTables, type GameTables } from "./tables.js";
+import { buildMaps, type MapData } from "./maps.js";
+import { buildDbTables, buildTables, EMPTY_TABLES, type GameTables } from "./tables.js";
 import { classifyItems, classifyTransformable, cleanName, itemRelations, transformRelations } from "./variants.js";
 
 type ParamValue = string | number | bigint;
@@ -17,6 +18,10 @@ const OPTION_SLOTS = 5;
 const SPRITE_GAMEVAL_GROUP = 12;
 const DBROW_GAMEVAL_GROUP = 9;
 const DBTABLE_GAMEVAL_GROUP = 10;
+
+const MAP_INDEX = 5;
+const TERRAIN_FILE = 0;
+const LOCATIONS_FILE = 1;
 
 export function optionTexts(ops: ReadonlyMap<number, { text: string | null }>): (string | null)[] {
   return Array.from({ length: OPTION_SLOTS }, (_, slot) => ops.get(slot)?.text ?? null);
@@ -119,6 +124,26 @@ export function buildEntities(items: Item[], npcs: NPC[], objects: Obj[]): Decod
   return { entities, relations };
 }
 
+/**
+ * The cache library keeps every archive it has unpacked, which for the map is far more than the loader can hold.
+ * The archive cannot be read again afterwards.
+ */
+function release(archive: ArchiveData): void {
+  Object.assign(archive, { compressedData: undefined, decryptedData: undefined, files: new Map() });
+}
+
+/** The map index has one archive per region, numbered `x * 256 + y`. */
+async function decodeMaps(cache: Awaited<ReturnType<typeof loadCache>>): Promise<MapData> {
+  return buildMaps((await cache.getArchives(MAP_INDEX)) ?? [], async (id) => {
+    const archive = await cache.getArchive(MAP_INDEX, id);
+    const files = archive?.getFiles();
+    const terrain = files?.get(TERRAIN_FILE)?.data;
+    const locations = files?.get(LOCATIONS_FILE)?.data;
+    if (archive) release(archive);
+    return terrain && locations ? { id, terrain, locations } : undefined;
+  });
+}
+
 export async function decodeCache(cacheDir: string): Promise<DecodedCache> {
   const cache = await loadCache(cacheDir);
   const items = await Item.all(cache);
@@ -133,5 +158,6 @@ export async function decodeCache(cacheDir: string): Promise<DecodedCache> {
       await GameVal.all(cache, DBROW_GAMEVAL_GROUP as GameValID),
     ),
   };
-  return { ...decoded, tables: { ...tables, guides: buildGuides({ ...tables, guides: [] }, items) } };
+  const guides = buildGuides({ ...EMPTY_TABLES, ...tables }, items);
+  return { ...decoded, tables: { ...tables, guides, ...(await decodeMaps(cache)) } };
 }

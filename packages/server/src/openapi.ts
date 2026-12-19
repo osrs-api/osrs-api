@@ -371,6 +371,41 @@ function tableSchemas(table: TableCollection): Record<string, Schema> {
   };
 }
 
+const regionProperties: Schema = {
+  id: integer,
+  x: { type: "integer", description: "The region's column; `baseX / 64`." },
+  y: { type: "integer", description: "The region's row; `baseY / 64`." },
+  baseX: { type: "integer", description: "World x of the region's western edge." },
+  baseY: { type: "integer", description: "World y of the region's southern edge." },
+};
+const placement: Schema = {
+  x: { type: "integer", description: "World x of the object's south-west tile." },
+  y: { type: "integer", description: "World y of the object's south-west tile." },
+  plane: { type: "integer", description: "Floor as stored; on bridges the game shows a floor lower than this." },
+  type: { type: "integer", description: "Shape slot, 0 to 22: walls are 0 to 3 and 9, wall decorations 4 to 8, ordinary objects 10 and 11, roofs 12 to 21, ground decorations 22." },
+  orientation: { type: "integer", description: "Quarter turns clockwise, 0 to 3." },
+};
+const tileNumbers = (description: string, items: Schema = integer): Schema => ({ type: "array", items, description });
+const paged = (items: Schema): Schema => object({ data: array(items), total: integer, limit: integer, offset: integer });
+const MAP_SCHEMAS: Record<string, Schema> = {
+  MapRegion: object({ ...regionProperties, locationCount: { type: "integer", description: "How many objects are placed in the region." } }),
+  MapRegionList: paged(ref("MapRegion")),
+  MapTerrain: object({
+    ...regionProperties,
+    planes: array(object({
+      plane: integer,
+      heights: tileNumbers("Height of the tile's south-west corner; more negative is higher."),
+      underlays: tileNumbers("Cache id of the floor underlay, or null.", nullableNumber),
+      overlays: tileNumbers("Cache id of the floor overlay, or null.", nullableNumber),
+      shapes: tileNumbers("How the overlay covers the tile, 0 to 11."),
+      rotations: tileNumbers("Quarter turns of the overlay shape, 0 to 3."),
+      settings: tileNumbers("Bit flags: 1 blocked, 2 bridge, 4 under a roof, 8 drawn a floor lower, 16 hidden from the minimap."),
+    })),
+  }),
+  MapLocations: object({ ...regionProperties, locations: array(object({ id: { type: "integer", description: "The object's id; see /objects/{id}." }, ...placement })) }),
+  ObjectLocationList: paged(object(placement)),
+};
+
 export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): Schema {
   const extraErrors: Record<string, Schema> = {
     ...(apiKeyRequired ? { "401": errorResponse("Missing or invalid API key") } : {}),
@@ -510,6 +545,32 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
     },
   };
 
+  const mapRoute = (path: string, summary: string, schema: string, extra: { description?: string; parameters?: Schema[]; notFound?: string } = {}) => {
+    const byId = path.includes("{id}");
+    paths[path] = {
+      get: {
+        tags: ["Map"],
+        summary,
+        ...(extra.description ? { description: extra.description } : {}),
+        parameters: [...(byId ? [{ name: "id", in: "path", required: true, schema: { ...integer, minimum: 0 } }] : []), ...(extra.parameters ?? [])],
+        responses: {
+          "200": jsonResponse(summary, ref(schema)),
+          "304": notModified,
+          "400": errorResponse(byId ? "Invalid id or query parameter" : "Invalid query parameter"),
+          ...(byId ? { "404": errorResponse(extra.notFound ?? "No such map region") } : {}),
+          "503": unavailable,
+          ...extraErrors,
+        },
+      },
+    };
+  };
+  const plane: Schema = { name: "plane", in: "query", schema: { type: "integer", minimum: 0, maximum: 3 }, description: "Only this floor; 0 is the ground." };
+  mapRoute("/map/regions", "List map regions", "MapRegionList", { parameters: pagingParameters, description: "The world is cut into regions of 64x64 tiles. A region's id is `x * 256 + y`, so the tile (3222, 3218) is in region `(3222 >> 6) * 256 + (3218 >> 6)`, 12850." });
+  mapRoute("/map/regions/{id}", "Get one map region", "MapRegion");
+  mapRoute("/map/regions/{id}/terrain", "Get the ground of a region", "MapTerrain", { parameters: [plane], description: "Each array has 4096 entries, one per tile, indexed `x * 64 + y` from the region's south-west corner." });
+  mapRoute("/map/regions/{id}/locations", "Get the objects placed in a region", "MapLocations", { parameters: [plane] });
+  mapRoute("/objects/{id}/locations", "List where an object is placed", "ObjectLocationList", { parameters: pagingParameters, notFound: "No such object" });
+
   return {
     openapi: "3.1.0",
     info: {
@@ -519,7 +580,7 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
         "Old School RuneScape static data decoded from the game cache. Noted items, placeholders and transforming NPCs/objects are separate entities linked by `relations`; see docs/variants.md in the repository. Data responses carry an `ETag` and may be cached for 5 minutes.",
       license: { name: "MIT", identifier: "MIT" },
     },
-    tags: [{ name: "Items" }, { name: "NPCs" }, { name: "Objects" }, ...TABLES.map(({ tag }) => ({ name: tag })), { name: "Meta" }],
+    tags: [{ name: "Items" }, { name: "NPCs" }, { name: "Objects" }, ...TABLES.map(({ tag }) => ({ name: tag })), { name: "Map" }, { name: "Meta" }],
     ...(apiKeyRequired ? { security: [{ apiKey: [] }] } : {}),
     paths,
     components: {
@@ -543,6 +604,7 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
           },
         },
         Revision: { type: "object", additionalProperties: { type: "string" } },
+        ...MAP_SCHEMAS,
         ...Object.assign({}, ...TABLES.map(tableSchemas)),
         ...Object.fromEntries(
           (Object.keys(FIELDS) as EntityType[]).flatMap((type) => [

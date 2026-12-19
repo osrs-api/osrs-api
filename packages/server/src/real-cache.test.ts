@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { decodeCache, type DecodedCache } from "./decode.js";
+import { PLACEMENT_BYTES } from "./maps.js";
 import type { RelationType } from "./model.js";
 
 const cacheDir = process.env.OSRS_CACHE_DIR;
@@ -103,4 +104,14 @@ describe.skipIf(!cacheDir)("a real game cache (set OSRS_CACHE_DIR to run)", () =
     expect(variants.length).toBeGreaterThan(5);
     expect(entity("item", variants[0]!.to)?.kind).toBe("stack_variant");
   });
+});
+
+describe.skipIf(!cacheDir)("the map of a real game cache", () => {
+  it("places Lumbridge's region and indexes objects across the world", async () => {
+    const { tables } = await decodeCache(cacheDir!);
+    expect(tables.mapRegions.length).toBeGreaterThan(2500);
+    expect(tables.mapRegions.find((r) => r.id === 12850)?.locationCount).toBeGreaterThan(1000);
+    const placements = tables.objectLocations.reduce((sum, o) => sum + o.data.length / PLACEMENT_BYTES, 0);
+    expect(placements).toBe(tables.mapRegions.reduce((sum, r) => sum + r.locationCount, 0));
+  }, 120_000);
 });

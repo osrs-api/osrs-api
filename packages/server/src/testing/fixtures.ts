@@ -90,6 +90,8 @@ export const fixtureObjects: Obj[] = [
 ];
 
 export const fixtureTables: GameTables = {
+  mapRegions: [],
+  objectLocations: [],
   guides: [
     { collection: "quests", id: 100, name: "Cook's Assistant", group: "quest", data: { id: 100, name: "Cook's Assistant", type: "quest" } },
     { collection: "spells", id: 3273, name: "Wind Strike", group: "standard", data: { id: 3273, name: "Wind Strike", spellbook: "standard" } },

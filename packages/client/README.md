@@ -26,6 +26,7 @@ try {
 - `api.enums`, `api.structs`, `api.params` and `api.sprites` have the same `list` and `get`, each with its own filters (`keyType` and `valueType`, `param`, `type`, `name` and `q`). See the [game tables guide](https://github.com/osrs-api/osrs-api/blob/main/docs/game-tables.md).
 - `api.dbtables` and `api.dbrows` read the game's database tables; `api.dbrows.list({ table })` returns whole rows.
 - `api.quests`, `api.spells`, `api.prayers`, `api.skills` and `api.slayer.masters`, `.tasks` and `.unlocks` have `list` and `get`. See the [guide routes](https://github.com/osrs-api/osrs-api/blob/main/docs/guides.md).
+- Map: `api.map.regions()`, `api.map.terrain(regionId, { plane })`, `api.map.locations(regionId)` and `api.objects.locations(objectId)`.
 - NPC pictures: `api.npcImages.png(npcId, "chathead")` and `api.npcImages.url(npcId)` work the same way, with `"image"` (the default) for the whole body.
 - Item icons: `api.icons.png(itemId)` gives a `Blob`, and `api.icons.url(itemId)` a URL for an `<img>` tag. The server needs the icon renderer to have run.
 - Sprite images: `api.sprites.png(id, frame?)` gives a `Blob` and works with an API key. `api.sprites.pngUrl(id, frame?)` gives a URL for an `<img>` tag, which only works when the server has no API key.

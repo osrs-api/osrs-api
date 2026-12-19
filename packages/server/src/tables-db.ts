@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { GuideCollection } from "./guides.js";
+import { PLACEMENT_BYTES, regionPosition } from "./maps.js";
 import type { DbColumn, DbRowRecord, DbTableRecord, GameTables, Value } from "./tables.js";
 
 export const TABLES_SCHEMA = `
@@ -60,9 +61,23 @@ export const TABLES_SCHEMA = `
     data TEXT NOT NULL,
     PRIMARY KEY (collection, id)
   ) WITHOUT ROWID;
+  CREATE TABLE map_regions (
+    id INTEGER PRIMARY KEY,
+    location_count INTEGER NOT NULL,
+    terrain BLOB NOT NULL,
+    locations BLOB NOT NULL
+  );
+  CREATE TABLE object_locations (
+    object_id INTEGER PRIMARY KEY,
+    data BLOB NOT NULL
+  );
 `;
 
 export function insertTables(db: DatabaseSync, tables: GameTables): void {
+  const insertRegion = db.prepare("INSERT INTO map_regions (id, location_count, terrain, locations) VALUES (?, ?, ?, ?)");
+  for (const r of tables.mapRegions) insertRegion.run(r.id, r.locationCount, r.terrain, r.locations);
+  const insertPlacements = db.prepare("INSERT INTO object_locations (object_id, data) VALUES (?, ?)");
+  for (const p of tables.objectLocations) insertPlacements.run(p.objectId, p.data);
   const insertEnum = db.prepare("INSERT INTO enums (id, key_type, value_type, default_value, size, entries) VALUES (?, ?, ?, ?, ?, ?)");
   const insertStruct = db.prepare("INSERT INTO structs (id, param_count, params) VALUES (?, ?, ?)");
   const insertParam = db.prepare("INSERT INTO params (id, type, members, default_value) VALUES (?, ?, ?, ?)");
@@ -306,4 +321,35 @@ export function listGuides(db: DatabaseSync, collection: GuideCollection, filter
 export function getGuide(db: DatabaseSync, collection: GuideCollection, id: number): object | undefined {
   const row = db.prepare("SELECT data FROM guides WHERE collection = ? AND id = ?").get(collection, id);
   return row ? (JSON.parse(row.data as string) as object) : undefined;
+}
+
+const toRegion = (row: Record<string, unknown>) => {
+  const id = row.id as number;
+  return { id, ...regionPosition(id), locationCount: row.location_count as number };
+};
+
+export function listMapRegions(db: DatabaseSync, { limit, offset }: { limit: number; offset: number }) {
+  const total = db.prepare("SELECT COUNT(*) AS total FROM map_regions").get()?.total as number;
+  const rows = db.prepare("SELECT id, location_count FROM map_regions ORDER BY id LIMIT ? OFFSET ?").all(limit, offset);
+  return { rows: rows.map(toRegion), total };
+}
+
+export function getMapRegion(db: DatabaseSync, id: number) {
+  const row = db.prepare("SELECT id, location_count FROM map_regions WHERE id = ?").get(id);
+  return row ? toRegion(row) : undefined;
+}
+
+export function getMapFile(db: DatabaseSync, id: number, file: "terrain" | "locations"): Uint8Array | undefined {
+  return db.prepare(`SELECT ${file} AS data FROM map_regions WHERE id = ?`).get(id)?.data as Uint8Array | undefined;
+}
+
+/** One page of an object's packed placements, cut out in SQL so that common objects are not loaded whole. */
+export function getObjectPlacements(db: DatabaseSync, objectId: number, { limit, offset }: { limit: number; offset: number }) {
+  const row = db
+    .prepare("SELECT length(data) AS size, substr(data, ?, ?) AS page FROM object_locations WHERE object_id = ?")
+    .get(offset * PLACEMENT_BYTES + 1, limit * PLACEMENT_BYTES, objectId);
+  return {
+    total: row ? (row.size as number) / PLACEMENT_BYTES : 0,
+    data: (row?.page as Uint8Array | undefined) ?? new Uint8Array(),
+  };
 }

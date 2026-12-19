@@ -6,7 +6,7 @@ import { EMPTY_TABLES, type GameTables } from "./tables.js";
 import { escapeLike, insertTables, TABLES_SCHEMA } from "./tables-db.js";
 
 /** Bump when the tables or the decoded fields change, so existing databases are rebuilt on the next start. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 const SCHEMA = `
   CREATE TABLE entities (
