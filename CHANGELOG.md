@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-19
+### Fixed
+- List the map hooks in the React package README.
+
 ## [0.16.0] - 2026-12-19
 ### Added
 - The map: the ground of every region and the objects placed on it, plus a lookup of everywhere an object stands, with client methods and React hooks. The database is rebuilt on first start and grows to about 120 MB.
