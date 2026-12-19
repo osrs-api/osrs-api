@@ -50,6 +50,12 @@ import type {
   StructDetail,
   StructList,
   StructListParams,
+  MapLocations,
+  MapRegion,
+  MapRegionList,
+  MapTerrain,
+  ObjectLocationList,
+  PageParams,
 } from "@osrs-api/client";
 
 export type { QuestListParams, SpellListParams, PrayerListParams, SkillListParams, SlayerMasterListParams, SlayerTaskListParams, SlayerUnlockListParams, DbRowListParams, DbTableListParams, EnumListParams, ListParams, OsrsApi, ParamListParams, SpriteListParams, StructListParams } from "@osrs-api/client";
@@ -203,6 +209,22 @@ export const useSlayerUnlocks = (params?: SlayerUnlockListParams, options?: Quer
 
 export const useSprites = (params?: SpriteListParams, options?: QueryOptions<SpriteList>) =>
   useList("sprites", params, (api, p, signal) => api.sprites.list(p, { signal }), options);
+
+export const useMapRegions = (params?: PageParams, options?: QueryOptions<MapRegionList>) =>
+  useList("map/regions", params, (api, p, signal) => api.map.regions(p, { signal }), options);
+
+export const useMapRegion = (id: number | undefined, options?: QueryOptions<MapRegion>) =>
+  useGet("map/regions", id, (api, i, signal) => api.map.region(i, { signal }), options);
+
+/** Every floor, unless `plane` picks one. */
+export const useMapTerrain = (id: number | undefined, plane?: number, options?: QueryOptions<MapTerrain>) =>
+  useGet(`map/terrain/${plane ?? "all"}`, id, (api, i, signal) => api.map.terrain(i, { plane }, { signal }), options);
+
+export const useMapLocations = (id: number | undefined, plane?: number, options?: QueryOptions<MapLocations>) =>
+  useGet(`map/locations/${plane ?? "all"}`, id, (api, i, signal) => api.map.locations(i, { plane }, { signal }), options);
+
+export const useObjectLocations = (id: number | undefined, params?: PageParams, options?: QueryOptions<ObjectLocationList>) =>
+  useGet(`objects/locations/${params?.limit ?? ""}/${params?.offset ?? ""}`, id, (api, i, signal) => api.objects.locations(i, params, { signal }), options);
 
 export function useRevision(options: QueryOptions<Revision> = {}): UseQueryResult<Revision, OsrsApiError> {
   const api = useOsrsApi();

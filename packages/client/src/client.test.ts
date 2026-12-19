@@ -153,3 +153,15 @@ describe("errors", () => {
     await expect(api.revision()).rejects.toThrow("fetch failed");
   });
 });
+
+describe("map", () => {
+  it("asks for a region's ground and an object's placements", async () => {
+    const { api, requests } = apiWith(() => json({}));
+    await api.map.terrain(12850, { plane: 0 });
+    await api.objects.locations(1276, { limit: 10 });
+    expect(requests.map((request) => new URL(request.url)).map((url) => url.pathname + url.search)).toEqual([
+      "/map/regions/12850/terrain?plane=0",
+      "/objects/1276/locations?limit=10",
+    ]);
+  });
+});

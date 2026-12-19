@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-19
+### Added
+- The map: the ground of every region and the objects placed on it, plus a lookup of everywhere an object stands, with client methods and React hooks. The database is rebuilt on first start and grows to about 120 MB.
+
+### Changed
+- Loading now needs more than 832 MB of memory; give the container at least 1 GB.
+
 ## [0.15.0] - 2026-12-19
 ### Added
 - NPCs with skeletal animations are now drawn in their idle pose instead of the model's rest pose. Run the renderer again to replace their pictures.

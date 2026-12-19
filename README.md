@@ -16,7 +16,7 @@ curl "localhost:3000/items?name=Abyssal%20whip&kind=all"
 
 On first start the server downloads the latest complete cache (about 215 MB) and decodes it, which takes a minute or two. Until then data routes answer 503 and `/health` works. After that it checks every 6 hours and swaps in new revisions without a restart.
 
-**Resources:** give the container at least 1 GB of memory and about 1 GB of free disk. Decoding peaks at roughly 900 MB in a separate process that exits afterwards. With a fresh download, a 832 MB limit worked in my test and 800 MB did not (768 MB worked before sprites were added), so 1 GB leaves a margin. Disk use is about 310 MB once loaded and rises during an update, while the old and new revisions and the download coexist. If the container is too small, `/revision` shows `lastCheckResult: failed` with `killed by SIGKILL, usually out of memory`.
+**Resources:** give the container at least 1 GB of memory and about 1 GB of free disk. Decoding peaks at roughly 1 GB in a separate process that exits afterwards. With a fresh download, a 1 GB limit worked in my test and 832 MB did not. Disk use is about 360 MB once loaded and rises during an update, while the old and new revisions and the download coexist. If the container is too small, `/revision` shows `lastCheckResult: failed` with `killed by SIGKILL, usually out of memory`.
 
 | Variable | Default | |
 |---|---|---|
@@ -37,7 +37,7 @@ On first start the server downloads the latest complete cache (about 215 MB) and
 
 Interactive docs are at `/docs` and the OpenAPI 3.1 spec at `/openapi.json`. The docs page loads its UI script from jsDelivr (version-pinned and integrity-checked), so it needs internet access in the browser; the spec does not.
 
-Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /enums`, `/structs`, `/params`, `/sprites`, `/dbtables`, `/dbrows`, `/quests`, `/spells`, `/prayers`, `/skills`, `/slayer/{masters,tasks,unlocks}` and their `/:id`, `GET /sprites/:id/:frame.png`, `GET /items/:id/icon.png`, `GET /npcs/:id/{image,chathead}.png`, `GET /revision`, `GET /health`, `GET /docs`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md); enums, structs, params and sprites in [docs/game-tables.md](docs/game-tables.md); quests, spells, prayers, skills and slayer in [docs/guides.md](docs/guides.md).
+Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /enums`, `/structs`, `/params`, `/sprites`, `/dbtables`, `/dbrows`, `/quests`, `/spells`, `/prayers`, `/skills`, `/slayer/{masters,tasks,unlocks}` and their `/:id`, `GET /map/regions`, `/map/regions/:id/{terrain,locations}`, `/objects/:id/locations`, `GET /sprites/:id/:frame.png`, `GET /items/:id/icon.png`, `GET /npcs/:id/{image,chathead}.png`, `GET /revision`, `GET /health`, `GET /docs`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md); enums, structs, params and sprites in [docs/game-tables.md](docs/game-tables.md); quests, spells, prayers, skills and slayer in [docs/guides.md](docs/guides.md); the map in [docs/map.md](docs/map.md).
 
 Data responses carry an `ETag` and `Cache-Control: max-age=300` (`public`, or `private` when an API key is set), so browsers and CDNs can reuse them and revalidate with `If-None-Match` for an empty `304`. This saves bandwidth; the server still runs the query to compute the tag.
 
@@ -112,7 +112,7 @@ Layout:
 3. Game tables (enums, structs, params) and UI sprites (built)
 4. Item icons, served from the renderer's output (built)
 5. Quests, spells, prayers, skills and slayer data (built)
-6. Map terrain and object placements
+6. Map terrain and object placements (built)
 
 Out of scope for now: NPC drop tables, max hits, immunities and spawn locations. These are not in the game cache.
 

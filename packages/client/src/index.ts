@@ -46,6 +46,11 @@ export type SlayerTask = Schemas["SlayerTask"];
 export type SlayerTaskList = Schemas["SlayerTaskList"];
 export type SlayerUnlock = Schemas["SlayerUnlock"];
 export type SlayerUnlockList = Schemas["SlayerUnlockList"];
+export type MapRegion = Schemas["MapRegion"];
+export type MapRegionList = Schemas["MapRegionList"];
+export type MapTerrain = Schemas["MapTerrain"];
+export type MapLocations = Schemas["MapLocations"];
+export type ObjectLocationList = Schemas["ObjectLocationList"];
 export type Revision = Schemas["Revision"];
 
 /** Filters shared by the item, NPC and object lists. */
@@ -65,6 +70,9 @@ export type SkillListParams = Query<"/skills">;
 export type SlayerMasterListParams = Query<"/slayer/masters">;
 export type SlayerTaskListParams = Query<"/slayer/tasks">;
 export type SlayerUnlockListParams = Query<"/slayer/unlocks">;
+
+export type PageParams = Query<"/map/regions">;
+export type PlaneParams = Query<"/map/regions/{id}/terrain">;
 
 export interface RequestOptions {
   signal?: AbortSignal;
@@ -122,6 +130,19 @@ export function createOsrsApi({ baseUrl, apiKey, fetch: fetchImpl }: OsrsApiOpti
         unwrap(await client.GET("/objects", { params: { query }, signal })),
       get: async (id: number, { signal }: RequestOptions = {}): Promise<ObjectDetail> =>
         unwrap(await client.GET("/objects/{id}", { params: { path: { id } }, signal })),
+      /** Everywhere the object is placed on the map. */
+      locations: async (id: number, query?: PageParams, { signal }: RequestOptions = {}): Promise<ObjectLocationList> =>
+        unwrap(await client.GET("/objects/{id}/locations", { params: { path: { id }, query }, signal })),
+    },
+    map: {
+      regions: async (query?: PageParams, { signal }: RequestOptions = {}): Promise<MapRegionList> =>
+        unwrap(await client.GET("/map/regions", { params: { query }, signal })),
+      region: async (id: number, { signal }: RequestOptions = {}): Promise<MapRegion> =>
+        unwrap(await client.GET("/map/regions/{id}", { params: { path: { id } }, signal })),
+      terrain: async (id: number, query?: PlaneParams, { signal }: RequestOptions = {}): Promise<MapTerrain> =>
+        unwrap(await client.GET("/map/regions/{id}/terrain", { params: { path: { id }, query }, signal })),
+      locations: async (id: number, query?: PlaneParams, { signal }: RequestOptions = {}): Promise<MapLocations> =>
+        unwrap(await client.GET("/map/regions/{id}/locations", { params: { path: { id }, query }, signal })),
     },
     enums: {
       list: async (query?: EnumListParams, { signal }: RequestOptions = {}): Promise<EnumList> =>

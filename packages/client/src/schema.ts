@@ -3333,6 +3333,463 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/map/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List map regions
+         * @description The world is cut into regions of 64x64 tiles. A region's id is `x * 256 + y`, so the tile (3222, 3218) is in region `(3222 >> 6) * 256 + (3218 >> 6)`, 12850.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    offset?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List map regions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MapRegionList"];
+                    };
+                };
+                /** @description Unchanged since the request's `If-None-Match` ETag; no body */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid query parameter */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Missing or invalid API key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Rate limit exceeded; see the Retry-After header */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Game data has not finished loading yet */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/map/regions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one map region */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Get one map region */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MapRegion"];
+                    };
+                };
+                /** @description Unchanged since the request's `If-None-Match` ETag; no body */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid id or query parameter */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Missing or invalid API key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such map region */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Rate limit exceeded; see the Retry-After header */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Game data has not finished loading yet */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/map/regions/{id}/terrain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the ground of a region
+         * @description Each array has 4096 entries, one per tile, indexed `x * 64 + y` from the region's south-west corner.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only this floor; 0 is the ground. */
+                    plane?: number;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Get the ground of a region */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MapTerrain"];
+                    };
+                };
+                /** @description Unchanged since the request's `If-None-Match` ETag; no body */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid id or query parameter */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Missing or invalid API key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such map region */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Rate limit exceeded; see the Retry-After header */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Game data has not finished loading yet */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/map/regions/{id}/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the objects placed in a region */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only this floor; 0 is the ground. */
+                    plane?: number;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Get the objects placed in a region */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MapLocations"];
+                    };
+                };
+                /** @description Unchanged since the request's `If-None-Match` ETag; no body */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid id or query parameter */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Missing or invalid API key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such map region */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Rate limit exceeded; see the Retry-After header */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Game data has not finished loading yet */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/objects/{id}/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List where an object is placed */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    offset?: number;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List where an object is placed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ObjectLocationList"];
+                    };
+                };
+                /** @description Unchanged since the request's `If-None-Match` ETag; no body */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid id or query parameter */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Missing or invalid API key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such object */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Rate limit exceeded; see the Retry-After header */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Game data has not finished loading yet */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3359,6 +3816,93 @@ export interface components {
         };
         Revision: {
             [key: string]: string;
+        };
+        MapRegion: {
+            id: number;
+            /** @description The region's column; `baseX / 64`. */
+            x: number;
+            /** @description The region's row; `baseY / 64`. */
+            y: number;
+            /** @description World x of the region's western edge. */
+            baseX: number;
+            /** @description World y of the region's southern edge. */
+            baseY: number;
+            /** @description How many objects are placed in the region. */
+            locationCount: number;
+        };
+        MapRegionList: {
+            data: components["schemas"]["MapRegion"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        MapTerrain: {
+            id: number;
+            /** @description The region's column; `baseX / 64`. */
+            x: number;
+            /** @description The region's row; `baseY / 64`. */
+            y: number;
+            /** @description World x of the region's western edge. */
+            baseX: number;
+            /** @description World y of the region's southern edge. */
+            baseY: number;
+            planes: {
+                plane: number;
+                /** @description Height of the tile's south-west corner; more negative is higher. */
+                heights: number[];
+                /** @description Cache id of the floor underlay, or null. */
+                underlays: (number | null)[];
+                /** @description Cache id of the floor overlay, or null. */
+                overlays: (number | null)[];
+                /** @description How the overlay covers the tile, 0 to 11. */
+                shapes: number[];
+                /** @description Quarter turns of the overlay shape, 0 to 3. */
+                rotations: number[];
+                /** @description Bit flags: 1 blocked, 2 bridge, 4 under a roof, 8 drawn a floor lower, 16 hidden from the minimap. */
+                settings: number[];
+            }[];
+        };
+        MapLocations: {
+            id: number;
+            /** @description The region's column; `baseX / 64`. */
+            x: number;
+            /** @description The region's row; `baseY / 64`. */
+            y: number;
+            /** @description World x of the region's western edge. */
+            baseX: number;
+            /** @description World y of the region's southern edge. */
+            baseY: number;
+            locations: {
+                /** @description The object's id; see /objects/{id}. */
+                id: number;
+                /** @description World x of the object's south-west tile. */
+                x: number;
+                /** @description World y of the object's south-west tile. */
+                y: number;
+                /** @description Floor as stored; on bridges the game shows a floor lower than this. */
+                plane: number;
+                /** @description Shape slot, 0 to 22: walls are 0 to 3 and 9, wall decorations 4 to 8, ordinary objects 10 and 11, roofs 12 to 21, ground decorations 22. */
+                type: number;
+                /** @description Quarter turns clockwise, 0 to 3. */
+                orientation: number;
+            }[];
+        };
+        ObjectLocationList: {
+            data: {
+                /** @description World x of the object's south-west tile. */
+                x: number;
+                /** @description World y of the object's south-west tile. */
+                y: number;
+                /** @description Floor as stored; on bridges the game shows a floor lower than this. */
+                plane: number;
+                /** @description Shape slot, 0 to 22: walls are 0 to 3 and 9, wall decorations 4 to 8, ordinary objects 10 and 11, roofs 12 to 21, ground decorations 22. */
+                type: number;
+                /** @description Quarter turns clockwise, 0 to 3. */
+                orientation: number;
+            }[];
+            total: number;
+            limit: number;
+            offset: number;
         };
         Quest: {
             id: number;

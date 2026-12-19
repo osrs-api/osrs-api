@@ -1,3 +1,4 @@
+import type { MapData } from "./maps.js";
 import { DBRow, DBTable, Enum, Param, ScriptVarType, Sprites, Struct } from "@abextm/cache2/node";
 import type { GuideRecord } from "./guides.js";
 import { encodePng } from "./png.js";
@@ -60,7 +61,7 @@ export interface DbRowRecord {
   columns: DbColumn[];
 }
 
-export interface GameTables {
+export interface GameTables extends MapData {
   guides: GuideRecord[];
   dbtables: DbTableRecord[];
   dbrows: DbRowRecord[];
@@ -70,7 +71,7 @@ export interface GameTables {
   sprites: SpriteRecord[];
 }
 
-export const EMPTY_TABLES: GameTables = { enums: [], structs: [], params: [], sprites: [], dbtables: [], dbrows: [], guides: [] };
+export const EMPTY_TABLES: GameTables = { enums: [], structs: [], params: [], sprites: [], dbtables: [], dbrows: [], guides: [], mapRegions: [], objectLocations: [] };
 
 /** The decoder knows most type characters by name; a few it has never seen come out as `unknown_<code>`. */
 export function typeName(typeChar: number): string {
@@ -79,7 +80,7 @@ export function typeName(typeChar: number): string {
 
 const toValue = (value: string | number | bigint): Value => (typeof value === "bigint" ? value.toString() : value);
 
-export function buildTables(enums: Enum[], structs: Struct[], params: Param[], sprites: Sprites[], spriteNames: ReadonlyMap<number, string>): Omit<GameTables, "dbtables" | "dbrows" | "guides"> {
+export function buildTables(enums: Enum[], structs: Struct[], params: Param[], sprites: Sprites[], spriteNames: ReadonlyMap<number, string>): Omit<GameTables, "dbtables" | "dbrows" | "guides" | keyof MapData> {
   return {
     enums: enums.map((definition) => ({
       id: definition.id,

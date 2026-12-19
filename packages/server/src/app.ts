@@ -9,7 +9,8 @@ import { getEntity, getMeta, getRelations, listEntities, type ListOptions } from
 import { GUIDE_COLLECTIONS, type GuideCollection } from "./guides.js";
 import { buildOpenApi, DOCS_HTML } from "./openapi.js";
 import { rateLimit } from "./security.js";
-import { getDbRow, getDbTable, getEnum, getGuide, getParam, getSprite, getSpriteFrame, getStruct, listDbRows, listDbTables, listEnums, listGuides, listParams, listSprites, listStructs, type Page, type Paging } from "./tables-db.js";
+import { getDbRow, getDbTable, getEnum, getGuide, getParam, getSprite, getSpriteFrame, getStruct, listDbRows, listDbTables, listEnums, listGuides, listParams, listSprites, listStructs, type Page, type Paging, getMapFile, getMapRegion, getObjectPlacements, listMapRegions } from "./tables-db.js";
+import { PLANES, readLocations, readTerrain, regionPosition, unpackPlacements } from "./maps.js";
 import { BASE_KIND, COLLECTIONS, DEFAULT_LIMIT, KINDS, MAX_LIMIT, type EntityKind, type EntityType } from "./model.js";
 
 type Query = Record<string, string | undefined>;
@@ -164,6 +165,53 @@ export function createApp(getDb: () => DatabaseSync | undefined = () => undefine
       return found ? c.json(found) : c.json({ error: `Nothing with id ${id} in ${collection}` }, 404);
     });
   }
+
+  cached("/map/regions", (c) => {
+    const paging = parsePaging(c.req.query());
+    if (typeof paging === "string") return c.json({ error: paging }, 400);
+    return c.json(pageBody(listMapRegions(getDb()!, paging), paging));
+  });
+  const noRegion = (c: Context, id: number) => c.json({ error: `No map region with id ${id}` }, 404);
+  cached("/map/regions/:id", (c) => {
+    const id = idOf(c);
+    if (id === undefined) return badId(c);
+    const region = getMapRegion(getDb()!, id);
+    return region ? c.json(region) : noRegion(c, id);
+  });
+  const planeOf = (c: Context) => {
+    const plane = c.req.query("plane");
+    return plane === undefined ? null : parseInteger(plane, 0, 0, PLANES - 1);
+  };
+  const badPlane = (c: Context) => c.json({ error: `plane must be a whole number from 0 to ${PLANES - 1}` }, 400);
+  cached("/map/regions/:id/terrain", (c) => {
+    const id = idOf(c);
+    if (id === undefined) return badId(c);
+    const plane = planeOf(c);
+    if (plane === undefined) return badPlane(c);
+    const data = getMapFile(getDb()!, id, "terrain");
+    if (!data) return noRegion(c, id);
+    const planes = readTerrain(data, id);
+    return c.json({ id, ...regionPosition(id), planes: plane === null ? planes : [planes[plane]] });
+  });
+  cached("/map/regions/:id/locations", (c) => {
+    const id = idOf(c);
+    if (id === undefined) return badId(c);
+    const plane = planeOf(c);
+    if (plane === undefined) return badPlane(c);
+    const data = getMapFile(getDb()!, id, "locations");
+    if (!data) return noRegion(c, id);
+    const locations = readLocations(data, id);
+    return c.json({ id, ...regionPosition(id), locations: plane === null ? locations : locations.filter((location) => location.plane === plane) });
+  });
+  cached("/objects/:id/locations", (c) => {
+    const id = idOf(c);
+    if (id === undefined) return badId(c);
+    const paging = parsePaging(c.req.query());
+    if (typeof paging === "string") return c.json({ error: paging }, 400);
+    if (!getEntity(getDb()!, "object", id)) return c.json({ error: `No object with id ${id}` }, 404);
+    const { total, data } = getObjectPlacements(getDb()!, id, paging);
+    return c.json(pageBody({ rows: unpackPlacements(data), total }, paging));
+  });
 
   cached("/enums", (c) => {
     const paging = parsePaging(c.req.query());
