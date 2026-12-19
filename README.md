@@ -108,7 +108,7 @@ Layout:
 ## Roadmap
 
 1. Items, NPCs and objects, SQLite loading and automatic updates
-2. Typed TypeScript client and React hooks, generated from the OpenAPI spec (built, not yet published to npm)
+2. Typed TypeScript client and React hooks, generated from the OpenAPI spec (built, published to npm)
 3. Game tables (enums, structs, params) and UI sprites (built)
 4. Item icons, served from the renderer's output (built)
 5. Quests, spells, prayers, skills and slayer data (built)
