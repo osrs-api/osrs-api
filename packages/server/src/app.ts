@@ -55,9 +55,15 @@ export interface AppOptions {
   corsOrigin?: string | string[];
   /** Extra fields for /revision, such as when the last update check ran and whether it failed. */
   getUpdateStatus?: () => Record<string, string>;
-  /** Where the icon renderer writes `<item id>.png`; without it every icon is a 404. */
-  iconDir?: string;
+  /** Where the icon renderer writes its PNGs; without it every rendered image is a 404. */
+  imagesDir?: string;
 }
+
+const RENDERED_IMAGES = [
+  { path: "/items/:id/icon.png", directory: "items", what: "icon for item" },
+  { path: "/npcs/:id/image.png", directory: "npcs", what: "image for NPC" },
+  { path: "/npcs/:id/chathead.png", directory: "chatheads", what: "chathead for NPC" },
+];
 
 /** The data only changes when a new revision loads, so a few minutes of staleness is harmless and saves repeat requests. */
 const CACHE_SECONDS = 300;
@@ -69,7 +75,7 @@ const RATE_LIMIT_HEADERS = ["RateLimit-Limit", "RateLimit-Remaining", "RateLimit
 
 /** `getDb` is called per request so a freshly loaded database can replace the old one without a restart. */
 export function createApp(getDb: () => DatabaseSync | undefined = () => undefined, options: AppOptions = {}): Hono {
-  const { apiKeys = [], rateLimitPerMinute = 0, trustProxyHops = 0, corsOrigin = "*", getUpdateStatus, iconDir } = options;
+  const { apiKeys = [], rateLimitPerMinute = 0, trustProxyHops = 0, corsOrigin = "*", getUpdateStatus, imagesDir } = options;
   const app = new Hono();
 
   app.use("*", cors({ origin: corsOrigin, allowMethods: ["GET", "HEAD", "OPTIONS"], allowHeaders: ["Authorization"], exposeHeaders: RATE_LIMIT_HEADERS, maxAge: 86400 }));
@@ -130,15 +136,17 @@ export function createApp(getDb: () => DatabaseSync | undefined = () => undefine
     });
   }
 
-  cached("/items/:id/icon.png", async (c) => {
-    const id = idOf(c);
-    if (id === undefined) return badId(c);
-    const png = iconDir === undefined ? undefined : await readFile(join(iconDir, `${id}.png`)).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== "ENOENT") throw error;
-      return undefined;
+  for (const { path, directory, what } of RENDERED_IMAGES) {
+    cached(path, async (c) => {
+      const id = idOf(c);
+      if (id === undefined) return badId(c);
+      const png = imagesDir === undefined ? undefined : await readFile(join(imagesDir, directory, `${id}.png`)).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+        return undefined;
+      });
+      return png ? c.body(png, 200, { "Content-Type": "image/png" }) : c.json({ error: `No ${what} ${id}` }, 404);
     });
-    return png ? c.body(png, 200, { "Content-Type": "image/png" }) : c.json({ error: `No icon for item ${id}` }, 404);
-  });
+  }
 
   const groupFilter: Partial<Record<GuideCollection, string>> = { quests: "type", spells: "spellbook", prayers: "book" };
   for (const collection of GUIDE_COLLECTIONS) {

@@ -16,17 +16,22 @@ import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import net.runelite.cache.IndexType;
 import net.runelite.cache.ItemManager;
+import net.runelite.cache.NpcManager;
 import net.runelite.cache.SpriteManager;
 import net.runelite.cache.TextureManager;
-import net.runelite.cache.definitions.ItemDefinition;
+import net.runelite.cache.definitions.NpcDefinition;
 import net.runelite.cache.definitions.loaders.ModelLoader;
 import net.runelite.cache.definitions.providers.ModelProvider;
 import net.runelite.cache.fs.Archive;
 import net.runelite.cache.fs.Store;
 import net.runelite.cache.item.ItemSpriteFactory;
+import net.runelite.cache.item.NpcImageRenderer;
 
-/** Renders a 36x32 inventory icon PNG per named item of an OSRS disk-store cache, using RuneLite's rasterizer. */
-public final class RenderItemIcons
+/**
+ * Renders PNGs from an OSRS disk-store cache using RuneLite's rasterizer: an inventory icon per named item, and a body
+ * and chathead per named NPC.
+ */
+public final class RenderImages
 {
 	/** Large enough that stackable items show their full-stack sprite rather than a single unit. */
 	private static final int STACK_QUANTITY = 10_000;
@@ -37,15 +42,14 @@ public final class RenderItemIcons
 	{
 		if (args.length < 2)
 		{
-			System.err.println("Usage: RenderItemIcons <cacheDir> <outDir> [commaSeparatedItemIds]");
+			System.err.println("Usage: RenderImages <cacheDir> <imagesDir> [commaSeparatedItemAndNpcIds]");
 			System.exit(2);
 		}
 
-		File outDir = new File(args[1]);
-		if (!outDir.isDirectory() && !outDir.mkdirs())
-		{
-			throw new IOException("Cannot create output directory " + outDir);
-		}
+		File imagesDir = new File(args[1]);
+		File itemDir = directory(imagesDir, "items");
+		File npcDir = directory(imagesDir, "npcs");
+		File chatheadDir = directory(imagesDir, "chatheads");
 		Set<Integer> onlyIds = args.length > 2 && !args[2].isEmpty()
 			? Arrays.stream(args[2].split(",")).map(String::trim).map(Integer::valueOf).collect(Collectors.toSet())
 			: Set.of();
@@ -88,11 +92,16 @@ public final class RenderItemIcons
 					}
 				}));
 
+			NpcManager npcManager = new NpcManager(store);
+			npcManager.load();
+			NpcImageRenderer npcRenderer =
+				new NpcImageRenderer(store, storeLock, modelProvider, spriteManager, textureManager);
+
 			// ImageIO's plugin registry is not safe to initialise from several threads at once.
 			ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB), "png", new ByteArrayOutputStream());
 
 			List<Integer> itemIds = itemManager.getItems().stream()
-				.filter(RenderItemIcons::hasName)
+				.filter(item -> hasName(item.name))
 				.map(item -> item.id)
 				.filter(id -> onlyIds.isEmpty() || onlyIds.contains(id))
 				.collect(Collectors.toList());
@@ -111,7 +120,7 @@ public final class RenderItemIcons
 						failed.add(id);
 						return;
 					}
-					ImageIO.write(icon, "png", new File(outDir, id + ".png"));
+					ImageIO.write(icon, "png", new File(itemDir, id + ".png"));
 					rendered.incrementAndGet();
 				}
 				catch (Exception e)
@@ -120,26 +129,74 @@ public final class RenderItemIcons
 				}
 			});
 
-			System.out.printf("Rendered %d icons to %s in %ds%n", rendered.get(), outDir,
+			System.out.printf("Rendered %d icons to %s in %ds%n", rendered.get(), itemDir,
 				(System.currentTimeMillis() - start) / 1000);
 			if (!failed.isEmpty())
 			{
-				System.out.println("Failed: " + failed);
+				System.out.println("Failed items: " + failed);
 			}
-			if (rendered.get() == 0)
+
+			List<NpcDefinition> npcs = npcManager.getNpcs().stream()
+				.filter(npc -> hasName(npc.name))
+				.filter(npc -> onlyIds.isEmpty() || onlyIds.contains(npc.id))
+				.collect(Collectors.toList());
+			System.out.println("Rendering " + npcs.size() + " NPCs");
+			long npcStart = System.currentTimeMillis();
+			AtomicInteger bodies = new AtomicInteger();
+			AtomicInteger chatheads = new AtomicInteger();
+			Queue<Integer> failedNpcs = new ConcurrentLinkedQueue<>();
+			npcs.parallelStream().forEach(npc ->
+			{
+				try
+				{
+					write(npcRenderer.body(npc), new File(npcDir, npc.id + ".png"), bodies);
+					write(npcRenderer.chathead(npc), new File(chatheadDir, npc.id + ".png"), chatheads);
+				}
+				catch (Exception e)
+				{
+					failedNpcs.add(npc.id);
+				}
+			});
+			System.out.printf("Rendered %d NPC images and %d chatheads in %ds%n", bodies.get(), chatheads.get(),
+				(System.currentTimeMillis() - npcStart) / 1000);
+			if (!failedNpcs.isEmpty())
+			{
+				System.out.println("Failed NPCs: " + failedNpcs);
+			}
+
+			if (rendered.get() == 0 && bodies.get() == 0)
 			{
 				System.exit(1);
 			}
 			if (onlyIds.isEmpty())
 			{
-				// The server compares this with its loaded cache to warn about outdated icons.
-				Files.writeString(new File(outDir, ".cache-id").toPath(), cacheDir.getName());
+				// The server compares this with its loaded cache to warn about outdated images.
+				Files.writeString(new File(imagesDir, ".cache-id").toPath(), cacheDir.getName());
 			}
 		}
 	}
 
-	private static boolean hasName(ItemDefinition item)
+	private static File directory(File parent, String name) throws IOException
 	{
-		return item.name != null && !item.name.equalsIgnoreCase("null");
+		File directory = new File(parent, name);
+		if (!directory.isDirectory() && !directory.mkdirs())
+		{
+			throw new IOException("Cannot create output directory " + directory);
+		}
+		return directory;
+	}
+
+	private static void write(BufferedImage image, File file, AtomicInteger count) throws IOException
+	{
+		if (image != null)
+		{
+			ImageIO.write(image, "png", file);
+			count.incrementAndGet();
+		}
+	}
+
+	private static boolean hasName(String name)
+	{
+		return name != null && !name.equalsIgnoreCase("null");
 	}
 }

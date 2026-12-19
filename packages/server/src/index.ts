@@ -24,10 +24,10 @@ const list = (value: string | undefined) => (value ?? "").split(",").map((part) 
 const updateIntervalHours = numberFromEnv("UPDATE_INTERVAL_HOURS", 6);
 const apiKeys = list(process.env.API_KEY);
 const corsOrigins = list(process.env.CORS_ORIGIN);
-const iconDir = join(dataDir, "images", "items");
+const imagesDir = join(dataDir, "images");
 const appOptions = {
   apiKeys,
-  iconDir,
+  imagesDir,
   rateLimitPerMinute: numberFromEnv("RATE_LIMIT_PER_MINUTE", 0),
   trustProxyHops: numberFromEnv("TRUST_PROXY_HOPS", 0),
   ...(corsOrigins.length > 0 ? { corsOrigin: corsOrigins } : {}),
@@ -52,7 +52,7 @@ let updateStatus: UpdateStatus = {};
 
 async function warnIfIconsAreStale() {
   const revision = database && readRevision(database);
-  const warning = revision && (await staleIconsWarning(iconDir, String(revision.id)));
+  const warning = revision && (await staleIconsWarning(imagesDir, String(revision.id)));
   if (warning) console.warn(warning);
 }
 

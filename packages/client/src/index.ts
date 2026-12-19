@@ -1,6 +1,8 @@
 import createClient from "openapi-fetch";
 import type { components, paths } from "./schema.js";
 
+export type NpcImageKind = "image" | "chathead";
+
 export type Schemas = components["schemas"];
 export type Item = Schemas["Item"];
 export type ItemDetail = Schemas["ItemDetail"];
@@ -145,6 +147,13 @@ export function createOsrsApi({ baseUrl, apiKey, fetch: fetchImpl }: OsrsApiOpti
         unwrap(await client.GET("/items/{id}/icon.png", { params: { path: { id: itemId } }, parseAs: "blob", signal })),
       /** A URL for an `<img>` tag. Only works when the server needs no API key. */
       url: (itemId: number): string => `${baseUrl.replace(/\/+$/, "")}/items/${itemId}/icon.png`,
+    },
+    npcImages: {
+      /** A picture of an NPC's body, or its chathead. Use this when the server needs an API key. */
+      png: async (npcId: number, kind: NpcImageKind = "image", { signal }: RequestOptions = {}): Promise<Blob> =>
+        unwrap(await client.GET(`/npcs/{id}/${kind}.png`, { params: { path: { id: npcId } }, parseAs: "blob", signal })),
+      /** A URL for an `<img>` tag. Only works when the server needs no API key. */
+      url: (npcId: number, kind: NpcImageKind = "image"): string => `${baseUrl.replace(/\/+$/, "")}/npcs/${npcId}/${kind}.png`,
     },
     dbtables: {
       list: async (query?: DbTableListParams, { signal }: RequestOptions = {}): Promise<DbTableList> =>

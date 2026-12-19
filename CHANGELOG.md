@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-19
+### Added
+- The icon renderer also draws NPC pictures and chatheads, served at `/npcs/:id/image.png` and `/npcs/:id/chathead.png`, with client methods. Run the renderer again after upgrading; a custom command now takes `/data/images` rather than `/data/images/items`.
+
 ## [0.13.0] - 2026-12-18
 ### Added
 - Quests, spells, prayers, skills with their level unlocks, and slayer masters, tasks and unlocks, with client methods and React hooks. The database is rebuilt on first start.

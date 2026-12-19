@@ -117,6 +117,15 @@ describe("item icons", () => {
   });
 });
 
+describe("NPC images", () => {
+  it("fetches either picture as a Blob and builds its URL", async () => {
+    const { api, requests } = apiWith(() => new Response(new Uint8Array([1]), { headers: { "Content-Type": "image/png" } }));
+    expect((await api.npcImages.png(3105, "chathead")).type).toBe("image/png");
+    expect(new URL(requests[0]!.url).pathname).toBe("/npcs/3105/chathead.png");
+    expect(api.npcImages.url(3105)).toBe("https://api.example.test/npcs/3105/image.png");
+  });
+});
+
 describe("errors", () => {
   it("throws OsrsApiError with the status and the server's message", async () => {
     const { api } = apiWith(() => json({ error: "No item with id 9" }, 404));

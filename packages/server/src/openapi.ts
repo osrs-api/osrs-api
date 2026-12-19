@@ -466,22 +466,29 @@ export function buildOpenApi({ apiKeyRequired, rateLimited }: OpenApiOptions): S
     };
   }
 
-  paths["/items/{id}/icon.png"] = {
-    get: {
-      tags: ["Items"],
-      summary: "Get an item's inventory icon as a PNG",
-      description: "36x32 pixels. Icons are made by the optional icon renderer, so this is a 404 on a server where it has not been run, and for items added since it last ran. A page can use this URL as an `<img>` source only when no API key is set.",
-      parameters: [{ name: "id", in: "path", required: true, schema: { ...integer, minimum: 0 } }],
-      responses: {
-        "200": { description: "A PNG image", content: { "image/png": { schema: { type: "string", format: "binary" } } } },
-        "304": notModified,
-        "400": errorResponse("Invalid id"),
-        "404": errorResponse("No icon for this item"),
-        "503": unavailable,
-        ...extraErrors,
+  const renderedImages = [
+    { path: "/items/{id}/icon.png", tag: "Items", summary: "Get an item's inventory icon as a PNG", size: "36x32 pixels.", missing: "No icon for this item" },
+    { path: "/npcs/{id}/image.png", tag: "NPCs", summary: "Get a picture of an NPC as a PNG", size: "The whole body seen from the front, cropped to the model, at most 384 pixels a side.", missing: "No image for this NPC" },
+    { path: "/npcs/{id}/chathead.png", tag: "NPCs", summary: "Get an NPC's dialogue chathead as a PNG", size: "Cropped to the model, at most 384 pixels a side. Only NPCs that can talk have one.", missing: "No chathead for this NPC" },
+  ];
+  for (const { path, tag, summary, size, missing } of renderedImages) {
+    paths[path] = {
+      get: {
+        tags: [tag],
+        summary,
+        description: `${size} These images are made by the optional icon renderer, so this is a 404 on a server where it has not been run, and for things added since it last ran. A page can use this URL as an \`<img>\` source only when no API key is set.`,
+        parameters: [{ name: "id", in: "path", required: true, schema: { ...integer, minimum: 0 } }],
+        responses: {
+          "200": { description: "A PNG image", content: { "image/png": { schema: { type: "string", format: "binary" } } } },
+          "304": notModified,
+          "400": errorResponse("Invalid id"),
+          "404": errorResponse(missing),
+          "503": unavailable,
+          ...extraErrors,
+        },
       },
-    },
-  };
+    };
+  }
 
   paths["/sprites/{id}/{frame}.png"] = {
     get: {
