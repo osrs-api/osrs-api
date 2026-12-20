@@ -53,3 +53,12 @@ describe("buildEntities", () => {
     expect(new Set(relations.map((r) => r.type))).toEqual(new Set(["item", "npc", "object"]));
   });
 });
+
+describe("internal names", () => {
+  it("come from the gameval names, and are null where there is none", () => {
+    const named = buildEntities(fixtureItems, fixtureNpcs, fixtureObjects, { item: new Map([[4151, { name: "abyssal_whip" }]]) });
+    const internalName = (id: number) => named.entities.find((e) => e.type === "item" && e.id === id)?.data.internalName;
+    expect(internalName(4151)).toBe("abyssal_whip");
+    expect(internalName(995)).toBeNull();
+  });
+});

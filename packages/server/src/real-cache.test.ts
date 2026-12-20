@@ -36,6 +36,12 @@ describe.skipIf(!cacheDir)("a real game cache (set OSRS_CACHE_DIR to run)", () =
     expect((guide("skills", "Woodcutting") as { unlocks: unknown[] }).unlocks.length).toBeGreaterThan(0);
   });
 
+  it("reads the internal names of items, NPCs and objects", () => {
+    expect(entity("item", 11690)?.data.internalName).toBe("fake_mindrune");
+    expect(entity("npc", 1)?.data.internalName).toBe("molanisk");
+    expect(entity("object", 0)?.data.internalName).toBe("mcannonremains_multiloc");
+  });
+
   it("only links entities that exist", () => {
     const ids = new Set(decoded.entities.map((e) => `${e.type}:${e.id}`));
     const dangling = decoded.relations.filter((r) => !ids.has(`${r.type}:${r.from}`) || !ids.has(`${r.type}:${r.to}`));

@@ -16,8 +16,11 @@ const params: Schema = {
   description: "Raw cache params keyed by param id. 64-bit values are strings.",
 };
 
+const internalName: Schema = { ...nullableString, description: "The game developers' own identifier, such as `fake_mindrune`; null where the cache has none." };
+
 const FIELDS: Record<EntityType, Record<string, Schema>> = {
   item: {
+    internalName,
     examine: nullableString,
     members: { type: "boolean" },
     tradeable: { type: "boolean" },
@@ -30,6 +33,7 @@ const FIELDS: Record<EntityType, Record<string, Schema>> = {
     params,
   },
   npc: {
+    internalName,
     size: integer,
     combatLevel: integer,
     hitpoints: integer,
@@ -44,6 +48,7 @@ const FIELDS: Record<EntityType, Record<string, Schema>> = {
     params,
   },
   object: {
+    internalName,
     width: integer,
     length: integer,
     options: optionList,

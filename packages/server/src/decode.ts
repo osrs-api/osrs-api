@@ -1,6 +1,6 @@
 import type { ArchiveData, GameValID } from "@abextm/cache2";
 import { DBRow, DBTable, Enum, GameVal, Item, loadCache, NPC, Obj, Param, Sprites, Struct } from "@abextm/cache2/node";
-import type { Entity, Relation } from "./model.js";
+import type { Entity, EntityType, Relation } from "./model.js";
 import { buildGuides } from "./guides.js";
 import { buildMaps, type MapData } from "./maps.js";
 import { buildDbTables, buildTables, EMPTY_TABLES, type GameTables } from "./tables.js";
@@ -18,6 +18,9 @@ const OPTION_SLOTS = 5;
 const SPRITE_GAMEVAL_GROUP = 12;
 const DBROW_GAMEVAL_GROUP = 9;
 const DBTABLE_GAMEVAL_GROUP = 10;
+const ITEM_GAMEVAL_GROUP = 0;
+const NPC_GAMEVAL_GROUP = 1;
+const OBJECT_GAMEVAL_GROUP = 6;
 
 const MAP_INDEX = 5;
 const TERRAIN_FILE = 0;
@@ -59,7 +62,11 @@ function copyFields(item: Item, byId: Map<number, Item>) {
   };
 }
 
-export function buildEntities(items: Item[], npcs: NPC[], objects: Obj[]): DecodedEntities {
+/** The game developers' own identifiers, such as `fake_mindrune`, which tell apart things that share a name. */
+export type InternalNames = Partial<Record<EntityType, ReadonlyMap<number, { name: string }>>>;
+
+export function buildEntities(items: Item[], npcs: NPC[], objects: Obj[], names: InternalNames = {}): DecodedEntities {
+  const internalName = (type: EntityType, id: number) => names[type]?.get(id)?.name ?? null;
   const itemKinds = classifyItems(items);
   const itemsById = new Map(items.map((item) => [item.id, item]));
   const entities: Entity[] = [
@@ -71,6 +78,7 @@ export function buildEntities(items: Item[], npcs: NPC[], objects: Obj[]): Decod
         name: cleanName(copy ? copy.name : item.name),
         kind: itemKinds.get(item.id) ?? "item",
         data: {
+          internalName: internalName("item", item.id),
           examine: item.examine,
           members: item.isMembers,
           tradeable: item.isTradeable,
@@ -91,6 +99,7 @@ export function buildEntities(items: Item[], npcs: NPC[], objects: Obj[]): Decod
       name: cleanName(npc.name),
       kind: classifyTransformable(npc, "npc"),
       data: {
+        internalName: internalName("npc", npc.id),
         size: npc.size,
         combatLevel: npc.combatLevel,
         hitpoints: npc.hitpoints,
@@ -111,6 +120,7 @@ export function buildEntities(items: Item[], npcs: NPC[], objects: Obj[]): Decod
       name: cleanName(object.name),
       kind: classifyTransformable(object, "object"),
       data: {
+        internalName: internalName("object", object.id),
         width: object.width,
         length: object.length,
         options: optionTexts(object.ops),
@@ -147,7 +157,12 @@ async function decodeMaps(cache: Awaited<ReturnType<typeof loadCache>>): Promise
 export async function decodeCache(cacheDir: string): Promise<DecodedCache> {
   const cache = await loadCache(cacheDir);
   const items = await Item.all(cache);
-  const decoded = buildEntities(items, await NPC.all(cache), await Obj.all(cache));
+  const names: InternalNames = {
+    item: await GameVal.all(cache, ITEM_GAMEVAL_GROUP as GameValID),
+    npc: await GameVal.all(cache, NPC_GAMEVAL_GROUP as GameValID),
+    object: await GameVal.all(cache, OBJECT_GAMEVAL_GROUP as GameValID),
+  };
+  const decoded = buildEntities(items, await NPC.all(cache), await Obj.all(cache), names);
   const spriteNames = new Map([...(await GameVal.all(cache, SPRITE_GAMEVAL_GROUP as GameValID))].map(([id, { name }]) => [id, name]));
   const tables = {
     ...buildTables(await Enum.all(cache), await Struct.all(cache), await Param.all(cache), await Sprites.all(cache), spriteNames),
