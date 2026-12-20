@@ -2265,6 +2265,8 @@ export interface paths {
                     keyType?: string;
                     /** @description Only enums with this value type. */
                     valueType?: string;
+                    /** @description `values` adds each enum's values to the list. */
+                    include?: "values";
                     limit?: number;
                     offset?: number;
                 };
@@ -4130,6 +4132,8 @@ export interface components {
             valueType: string;
             /** @description Number of entries. */
             size: number;
+            /** @description The entries' values, ordered by key. Only with `include=values`. */
+            values?: (string | number)[];
         };
         Enum: {
             id: number;

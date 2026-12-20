@@ -36,6 +36,12 @@ describe("enums", () => {
     expect(page.total).toBe(3);
   });
 
+  it("adds the values in key order when asked", async () => {
+    const { body } = await get("/enums?include=values");
+    expect(body.data.map((e: { values: unknown[] }) => e.values)).toEqual([[4151, 995], ["Attack", "Defence", "Prayer"], []]);
+    expect((await get("/enums?include=entries")).status).toBe(400);
+  });
+
   it("returns the entries as key/value pairs with the default", async () => {
     const { body } = await get("/enums/2");
     expect(body).toEqual({

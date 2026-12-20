@@ -69,6 +69,8 @@ interface TableCollection {
   schema: string;
   noun: string;
   summary: Schema;
+  /** Summary fields a list only returns when asked for. */
+  optional?: Schema;
   detail?: Schema;
   filters: Schema[];
   detailDescription: string;
@@ -230,12 +232,16 @@ const TABLES: TableCollection[] = [
     filters: [
       { name: "keyType", in: "query", description: "Only enums with this key type.", schema: { type: "string" } },
       { name: "valueType", in: "query", description: "Only enums with this value type.", schema: { type: "string" } },
+      { name: "include", in: "query", description: "`values` adds each enum's values to the list.", schema: { type: "string", enum: ["values"] } },
     ],
     summary: {
       id: integer,
       keyType: typeSchema(TYPE_NOTE),
       valueType: typeSchema("Same names as `keyType`."),
       size: { ...integer, description: "Number of entries." },
+    },
+    optional: {
+      values: { type: "array", description: "The entries' values, ordered by key. Only with `include=values`.", items: value },
     },
     detail: {
       defaultValue: { ...value, description: "What a lookup of a missing key gives." },
@@ -362,7 +368,7 @@ function tableSchemas(table: TableCollection): Record<string, Schema> {
   // Without extra detail fields the summary is the whole thing, so it keeps the plain name.
   const summaryName = table.detail ? `${table.schema}Summary` : table.schema;
   return {
-    [summaryName]: required(table.summary),
+    [summaryName]: { type: "object", required: Object.keys(table.summary), properties: { ...table.summary, ...table.optional } },
     ...(table.detail ? { [table.schema]: required({ ...table.summary, ...table.detail }) } : {}),
     [`${table.schema}List`]: {
       type: "object",

@@ -6,7 +6,7 @@ The cache holds a lot of data that is not an item, NPC or object. Enums, structs
 
 `GET /enums`, `GET /enums/:id`
 
-An enum maps keys to values: the skills in order, the runes a spell needs, the items a shop sells. The list gives each enum's key type, value type and size; the detail gives every entry, ordered by key. Filter the list with `keyType` and `valueType`.
+An enum maps keys to values: the skills in order, the runes a spell needs, the items a shop sells. The list gives each enum's key type, value type and size; the detail gives every entry, ordered by key. Filter the list with `keyType` and `valueType`. Add `include=values` to get each enum's values with the list, ordered by key.
 
 Enum 55, for example, has `keyType: item` and `valueType: int`: item ids on the left, a number on the right.
 
