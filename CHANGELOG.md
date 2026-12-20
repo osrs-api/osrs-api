@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-20
+### Changed
+- `@osrs-api/client` and `@osrs-api/react` are version 0.2.0, with types for `internalName` and `include=values`.
+
 ## [0.19.0] - 2026-12-20
 ### Added
 - `/enums?include=values` returns each enum's values with the list, so they no longer take a request per enum.
