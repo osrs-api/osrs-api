@@ -216,8 +216,9 @@ export function createApp(getDb: () => DatabaseSync | undefined = () => undefine
   cached("/enums", (c) => {
     const paging = parsePaging(c.req.query());
     if (typeof paging === "string") return c.json({ error: paging }, 400);
-    const { keyType, valueType } = c.req.query();
-    return c.json(pageBody(listEnums(getDb()!, { keyType, valueType, ...paging }), paging));
+    const { keyType, valueType, include } = c.req.query();
+    if (include !== undefined && include !== "values") return c.json({ error: "include must be values" }, 400);
+    return c.json(pageBody(listEnums(getDb()!, { keyType, valueType, values: include === "values", ...paging }), paging));
   });
   cached("/enums/:id", (c) => {
     const id = idOf(c);

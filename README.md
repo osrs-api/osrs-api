@@ -39,6 +39,8 @@ Interactive docs are at `/docs` and the OpenAPI 3.1 spec at `/openapi.json`. The
 
 Endpoints: `GET /items`, `/npcs`, `/objects` (filters `name`, `q`, `kind`, `limit`, `offset`), `GET /{items,npcs,objects}/:id`, `GET /enums`, `/structs`, `/params`, `/sprites`, `/dbtables`, `/dbrows`, `/quests`, `/spells`, `/prayers`, `/skills`, `/slayer/{masters,tasks,unlocks}` and their `/:id`, `GET /map/regions`, `/map/regions/:id/{terrain,locations}`, `/objects/:id/locations`, `GET /sprites/:id/:frame.png`, `GET /items/:id/icon.png`, `GET /npcs/:id/{image,chathead}.png`, `GET /revision`, `GET /health`, `GET /docs`. Noted items, placeholders and transforming NPCs/objects are described in [docs/variants.md](docs/variants.md); enums, structs, params and sprites in [docs/game-tables.md](docs/game-tables.md); quests, spells, prayers, skills and slayer in [docs/guides.md](docs/guides.md); the map in [docs/map.md](docs/map.md).
 
+Items, NPCs and objects carry `internalName`, the game developers' own identifier (`fake_mindrune`), which tells apart things that share a name.
+
 Data responses carry an `ETag` and `Cache-Control: max-age=300` (`public`, or `private` when an API key is set), so browsers and CDNs can reuse them and revalidate with `If-None-Match` for an empty `304`. This saves bandwidth; the server still runs the query to compute the tag.
 
 ## How it works

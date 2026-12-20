@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-20
+### Added
+- `/enums?include=values` returns each enum's values with the list, so they no longer take a request per enum.
+
+## [0.18.0] - 2026-12-20
+### Added
+- Items, NPCs and objects have `internalName`, the game's own identifier from the cache. Existing databases are rebuilt on the next start.
+
 ## [0.17.0] - 2026-12-19
 ### Added
 - Search database rows by part of their name with `/dbrows?q=`.

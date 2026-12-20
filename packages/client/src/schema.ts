@@ -2265,6 +2265,8 @@ export interface paths {
                     keyType?: string;
                     /** @description Only enums with this value type. */
                     valueType?: string;
+                    /** @description `values` adds each enum's values to the list. */
+                    include?: "values";
                     limit?: number;
                     offset?: number;
                 };
@@ -4130,6 +4132,8 @@ export interface components {
             valueType: string;
             /** @description Number of entries. */
             size: number;
+            /** @description The entries' values, ordered by key. Only with `include=values`. */
+            values?: (string | number)[];
         };
         Enum: {
             id: number;
@@ -4217,6 +4221,8 @@ export interface components {
             name: string | null;
             /** @enum {string} */
             kind: "item" | "noted" | "placeholder" | "stack_variant" | "unnamed";
+            /** @description The game developers' own identifier, such as `fake_mindrune`; null where the cache has none. */
+            internalName: string | null;
             examine: string | null;
             members: boolean;
             tradeable: boolean;
@@ -4249,6 +4255,8 @@ export interface components {
             name: string | null;
             /** @enum {string} */
             kind: "npc" | "shell" | "unnamed";
+            /** @description The game developers' own identifier, such as `fake_mindrune`; null where the cache has none. */
+            internalName: string | null;
             size: number;
             combatLevel: number;
             hitpoints: number;
@@ -4282,6 +4290,8 @@ export interface components {
             name: string | null;
             /** @enum {string} */
             kind: "object" | "shell" | "unnamed";
+            /** @description The game developers' own identifier, such as `fake_mindrune`; null where the cache has none. */
+            internalName: string | null;
             width: number;
             length: number;
             /** @description Five option slots; null where unused. */

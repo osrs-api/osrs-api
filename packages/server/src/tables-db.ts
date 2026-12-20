@@ -130,23 +130,27 @@ export interface EnumSummary {
   keyType: string;
   valueType: string;
   size: number;
+  /** The entries' values in key order; only when asked for. */
+  values?: Value[];
 }
 
-export interface EnumDetail extends EnumSummary {
+export interface EnumDetail extends Omit<EnumSummary, "values"> {
   defaultValue: Value;
   entries: { key: number; value: Value }[];
 }
 
-export function listEnums(db: DatabaseSync, filters: { keyType?: string; valueType?: string } & Paging): Page<EnumSummary> {
+export function listEnums(db: DatabaseSync, filters: { keyType?: string; valueType?: string; values?: boolean } & Paging): Page<EnumSummary> {
   const conditions: string[] = [];
   const args: string[] = [];
   if (filters.keyType !== undefined) (conditions.push("key_type = ?"), args.push(filters.keyType));
   if (filters.valueType !== undefined) (conditions.push("value_type = ?"), args.push(filters.valueType));
-  return selectPage(db, "enums", "id, key_type, value_type, size", conditions, args, filters, (row) => ({
+  const columns = `id, key_type, value_type, size${filters.values ? ", entries" : ""}`;
+  return selectPage(db, "enums", columns, conditions, args, filters, (row) => ({
     id: row.id as number,
     keyType: row.key_type as string,
     valueType: row.value_type as string,
     size: row.size as number,
+    ...(filters.values ? { values: (JSON.parse(row.entries as string) as [number, Value][]).map(([, value]) => value) } : {}),
   }));
 }
 
