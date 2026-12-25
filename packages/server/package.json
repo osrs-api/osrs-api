@@ -15,7 +15,7 @@
   "dependencies": {
     "@abextm/cache2": "^0.1.11",
     "@hono/node-server": "^2.1.13",
-    "hono": "^5.0.3",
+    "hono": "^5.0.4",
     "yauzl": "^3.4.0"
   },
   "devDependencies": {
