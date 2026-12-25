@@ -1,4 +1,4 @@
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
@@ -7,7 +7,7 @@ RUN pnpm install --frozen-lockfile
 COPY packages/server packages/server
 RUN pnpm --filter @osrs-api/server build && pnpm prune --prod
 
-FROM node:22-slim
+FROM node:26-slim
 COPY --from=build /app /app
 RUN mkdir /data && chown node:node /data
 WORKDIR /app/packages/server
